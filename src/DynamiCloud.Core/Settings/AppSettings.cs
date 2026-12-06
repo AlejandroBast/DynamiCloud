@@ -43,6 +43,9 @@ public sealed partial record AppearanceSettings
     public string Background { get; init; } = "#000000";
     public double Opacity { get; init; } = 1.0;
     public string Position { get; init; } = "TopCenter";
+
+    /// <summary>Monitor de la isla: "primary" o el nombre del dispositivo (p. ej. \\.\DISPLAY2).</summary>
+    public string Display { get; init; } = "primary";
     public double TopMargin { get; init; } = 8;
     public double IdleWidth { get; init; } = 130;
     public double IdleHeight { get; init; } = 30;
@@ -56,6 +59,7 @@ public sealed partial record AppearanceSettings
             // Una isla casi transparente no se ve ni se puede pulsar: mínimo 0,3.
             Opacity = Clamp(Opacity, 0.3, 1.0, d.Opacity),
             Position = Positions.FirstOrDefault(p => string.Equals(p, Position, StringComparison.OrdinalIgnoreCase)) ?? d.Position,
+            Display = string.IsNullOrWhiteSpace(Display) ? d.Display : Display.Trim(),
             TopMargin = Clamp(TopMargin, 0, 200, d.TopMargin),
             IdleWidth = Clamp(IdleWidth, 80, 300, d.IdleWidth),
             IdleHeight = Clamp(IdleHeight, 20, 60, d.IdleHeight),

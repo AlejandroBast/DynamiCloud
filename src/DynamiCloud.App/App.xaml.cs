@@ -133,7 +133,12 @@ public partial class App : System.Windows.Application
                 _logger!.LogDebug("Pantalla completa: {Fullscreen}", fullscreen);
                 Apply();
             };
-            store.Changed += (_, _) => Dispatcher.BeginInvoke(Apply);
+            // Tras cambiar de monitor, la pantalla completa se mide en el nuevo.
+            store.Changed += (_, _) => Dispatcher.BeginInvoke(() =>
+            {
+                watcher.Refresh();
+                Apply();
+            });
             _displayChanged = (_, _) => Dispatcher.BeginInvoke(watcher.Refresh);
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += _displayChanged;
             Apply();

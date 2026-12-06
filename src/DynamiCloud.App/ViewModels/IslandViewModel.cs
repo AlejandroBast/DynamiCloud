@@ -2,6 +2,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DynamiCloud.App.Demo;
+using DynamiCloud.App.Interop;
 using DynamiCloud.App.Services;
 using DynamiCloud.Application.Island;
 using DynamiCloud.Application.Updates;
@@ -147,6 +148,21 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _settings.Update(s => s with { Behavior = s.Behavior with { DoNotDisturb = value } });
     }
 
+    /// <summary>Lleva la isla al siguiente monitor y lo recuerda (RF-12).</summary>
+    [RelayCommand(CanExecute = nameof(HasSeveralDisplays))]
+    private void MoveToNextDisplay()
+    {
+        var displays = Displays.GetAll();
+        var current = DisplayLayout.Choose(displays, _settings.Current.Appearance.Display);
+        if (current is null || DisplayLayout.Next(displays, current) is not { } next)
+            return;
+        var preference = DisplayLayout.PreferenceFor(next);
+        _settings.Update(s => s with { Appearance = s.Appearance with { Display = preference } });
+        _logger.LogInformation("Isla movida a {Display}", next.DeviceName);
+    }
+
+    private static bool HasSeveralDisplays() => Displays.GetAll().Count > 1;
+
     [RelayCommand]
     private void ToggleHideOnFullscreen()
     {
@@ -178,6 +194,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
             _logger.LogError(ex, "No se pudo cambiar el inicio con Windows");
         }
         StartWithWindows = _autoStart.IsEnabled;
+        MoveToNextDisplayCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
