@@ -17,6 +17,7 @@ public sealed class SettingsViewModelTests : IDisposable
         new(@"\\.\DISPLAY1", true, new PixelRect(0, 0, 1920, 1032), 1.0),
         new(@"\\.\DISPLAY2", false, new PixelRect(-1080, -464, 0, 1456), 1.0),
     ];
+    private IReadOnlyList<string> _mediaApps = ["Spotify.exe", "MSEdge"];
     private int _checks;
     private string? _openedFolder;
 
@@ -24,7 +25,7 @@ public sealed class SettingsViewModelTests : IDisposable
         _store,
         new AutoStart(_runKey, @"C:\DynamiCloud\DynamiCloud.exe"),
         new SettingsPanelContext("1.2.3", @"C:\Datos", running ?? new ModuleSettings(), () => _displays,
-            () => { _checks++; return Task.CompletedTask; }, folder => _openedFolder = folder),
+            () => { _checks++; return Task.CompletedTask; }, folder => _openedFolder = folder, () => _mediaApps),
         NullLogger<SettingsViewModel>.Instance,
         post: action => action());
 
@@ -222,6 +223,43 @@ public sealed class SettingsViewModelTests : IDisposable
         _store.Update(s => s with { Behavior = s.Behavior with { DoNotDisturb = true } });
 
         Assert.False(vm.DoNotDisturb);
+    }
+
+    [Fact]
+    public void Media_apps_can_be_fixed_and_ignored()
+    {
+        using var vm = Create();
+
+        Assert.Equal(["Ninguna: seguir a Windows", "Microsoft Edge", "Spotify"], vm.PreferredApps.Select(c => c.Label));
+        Assert.Equal(["Microsoft Edge", "Spotify"], vm.MediaApps.Select(m => m.Name));
+        Assert.False(vm.NoMediaApps);
+
+        vm.PreferredApp = "Spotify.exe";
+        Assert.Equal("Spotify.exe", _store.Current.Media.PreferredApp);
+
+        vm.MediaApps.Single(m => m.App == "MSEdge").IsIgnored = true;
+        Assert.Equal(["MSEdge"], _store.Current.Media.IgnoredApps);
+        Assert.DoesNotContain(vm.PreferredApps, c => c.Value == "MSEdge"); // una ignorada no se puede fijar
+
+        // Ignorar la fijada la deja de fijar.
+        vm.MediaApps.Single(m => m.App == "Spotify.exe").IsIgnored = true;
+        Assert.Equal("", _store.Current.Media.PreferredApp);
+        Assert.Equal("", vm.PreferredApp);
+    }
+
+    [Fact]
+    public void Saved_media_apps_are_listed_even_if_not_seen_this_run()
+    {
+        _mediaApps = [];
+        _store.Update(s => s with { Media = new MediaSettings { IgnoredApps = ["Chrome"] } });
+        using var vm = Create();
+
+        var chrome = Assert.Single(vm.MediaApps);
+        Assert.True(chrome.IsIgnored);
+
+        _mediaApps = [];
+        _store.Update(s => s with { Media = new MediaSettings() });
+        Assert.True(vm.NoMediaApps);
     }
 
     [Theory]

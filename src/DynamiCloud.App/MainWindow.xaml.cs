@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -243,7 +244,32 @@ public partial class MainWindow : Window
         IslandScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, duration) { EasingFunction = easing });
     }
 
-    private void ContextMenu_Opened(object sender, RoutedEventArgs e) => _viewModel.RefreshMenuState();
+    private const string MediaMenuTag = "media-session";
+
+    private void ContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        _viewModel.RefreshMenuState();
+        RebuildMediaMenu((ContextMenu)sender);
+    }
+
+    /// <summary>Sesiones multimedia al principio del menú; cambian con cada apertura.</summary>
+    private void RebuildMediaMenu(ContextMenu menu)
+    {
+        foreach (var old in menu.Items.OfType<FrameworkElement>().Where(i => Equals(i.Tag, MediaMenuTag)).ToList())
+            menu.Items.Remove(old);
+
+        var entries = _viewModel.MediaMenuEntries();
+        if (entries.Count == 0)
+            return;
+        var index = 0;
+        foreach (var entry in entries)
+        {
+            var item = new MenuItem { Header = entry.Header, IsChecked = entry.IsChecked, Tag = MediaMenuTag };
+            item.Click += (_, _) => _viewModel.ExecuteMediaMenu(entry);
+            menu.Items.Insert(index++, item);
+        }
+        menu.Items.Insert(index, new Separator { Tag = MediaMenuTag });
+    }
 
     private void Settings_Click(object sender, RoutedEventArgs e) => ((App)System.Windows.Application.Current).OpenSettings();
 

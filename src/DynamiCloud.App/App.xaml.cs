@@ -261,7 +261,8 @@ public partial class App : System.Windows.Application
             runningModules,
             Displays.GetAll,
             () => updates.CheckAsync(),
-            folder => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{folder}\"")));
+            folder => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{folder}\"")),
+            () => services.GetRequiredService<DynamiCloud.Modules.Media.MediaModule>().SeenApps);
     }
 
     /// <summary>Aplica las preferencias guardadas antes de mostrar la isla.</summary>

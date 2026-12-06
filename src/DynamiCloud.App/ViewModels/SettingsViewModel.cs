@@ -6,6 +6,7 @@ using DynamiCloud.Core.Input;
 using DynamiCloud.Core.Island;
 using DynamiCloud.Core.Settings;
 using DynamiCloud.Infrastructure.Startup;
+using DynamiCloud.Modules.Media;
 using Microsoft.Extensions.Logging;
 
 namespace DynamiCloud.App.ViewModels;
@@ -18,7 +19,8 @@ public sealed record SettingsPanelContext(
     ModuleSettings RunningModules,
     Func<IReadOnlyList<DisplayInfo>> Displays,
     Func<Task> CheckUpdates,
-    Action<string> OpenFolder);
+    Action<string> OpenFolder,
+    Func<IReadOnlyList<string>>? MediaApps = null);
 
 /// <summary>Elemento de una lista desplegable.</summary>
 public sealed record Choice<T>(T Value, string Label)
@@ -85,6 +87,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
     public ObservableCollection<Choice<int>> CheckIntervals { get; } = [];
     public ObservableCollection<ModuleToggle> Modules { get; } = [];
     public ObservableCollection<ShortcutBinding> Shortcuts { get; } = [];
+    public ObservableCollection<Choice<string>> PreferredApps { get; } = [];
+    public ObservableCollection<MediaAppToggle> MediaApps { get; } = [];
 
     /// <summary>Se está capturando un atajo: los atajos globales deben pausarse para que lleguen las teclas.</summary>
     public event Action<bool>? ShortcutCaptureChanged;
@@ -218,6 +222,52 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     private void UpdateRestartNotice() =>
         ModulesNeedRestart = Modules.Any(m => !m.ClockIsLive && m.IsEnabled != _context.RunningModules.IsEnabled(m.Id));
+
+    // ---------------------------------------------------------------- Multimedia
+
+    /// <summary>Aplicación fijada (AUMID) o "" para seguir a Windows.</summary>
+    [ObservableProperty] private string _preferredApp = "";
+
+    /// <summary>Todavía no se ha visto ninguna aplicación con sesión multimedia.</summary>
+    [ObservableProperty] private bool _noMediaApps;
+
+    partial void OnPreferredAppChanged(string value)
+    {
+        if (value is not null)
+            Save(s => s with { Media = s.Media with { PreferredApp = value } });
+    }
+
+    internal void SetIgnored(string app, bool ignored) =>
+        Save(s => s with { Media = s.Media.WithIgnored(app, ignored) });
+
+    [RelayCommand]
+    private void RefreshMediaApps() => LoadMedia(_store.Current.Media);
+
+    private void LoadMedia(MediaSettings media)
+    {
+        var apps = (_context.MediaApps?.Invoke() ?? [])
+            .Concat(media.IgnoredApps)
+            .Append(media.PreferredApp)
+            .Where(a => a.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(MediaModule.FriendlyAppName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        Replace(PreferredApps, [new("", "Ninguna: seguir a Windows"),
+            .. apps.Where(a => !media.IsIgnored(a)).Select(a => new Choice<string>(a, MediaModule.FriendlyAppName(a)))]);
+        PreferredApp = media.PreferredApp;
+        OnPropertyChanged(nameof(PreferredApp));
+
+        if (!MediaApps.Select(m => m.App).SequenceEqual(apps))
+        {
+            MediaApps.Clear();
+            foreach (var app in apps)
+                MediaApps.Add(new MediaAppToggle(this, app, MediaModule.FriendlyAppName(app)));
+        }
+        foreach (var toggle in MediaApps)
+            toggle.Load(media.IsIgnored(toggle.App));
+        NoMediaApps = apps.Count == 0;
+    }
 
     // ---------------------------------------------------------------- Atajos
 
@@ -353,6 +403,8 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
                 module.Load(s.Modules.IsEnabled(module.Id));
             UpdateRestartNotice();
 
+            LoadMedia(s.Media);
+
             ShortcutsEnabled = s.Shortcuts.Enabled;
             foreach (var row in Shortcuts)
                 row.SetText(ShortcutText(s.Shortcuts, row.Id));
@@ -407,6 +459,31 @@ public sealed partial class ModuleToggle(SettingsViewModel owner, string id, str
     {
         _loading = true;
         IsEnabled = enabled;
+        _loading = false;
+    }
+}
+
+/// <summary>Casilla "Ignorar" de una aplicación multimedia.</summary>
+public sealed partial class MediaAppToggle(SettingsViewModel owner, string app, string name) : ObservableObject
+{
+    private bool _loading;
+
+    /// <summary>AUMID de la aplicación.</summary>
+    public string App { get; } = app;
+    public string Name { get; } = name;
+
+    [ObservableProperty] private bool _isIgnored;
+
+    partial void OnIsIgnoredChanged(bool value)
+    {
+        if (!_loading)
+            owner.SetIgnored(App, value);
+    }
+
+    internal void Load(bool ignored)
+    {
+        _loading = true;
+        IsIgnored = ignored;
         _loading = false;
     }
 }

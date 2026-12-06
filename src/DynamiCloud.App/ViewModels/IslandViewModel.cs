@@ -11,6 +11,7 @@ using DynamiCloud.Core.Events;
 using DynamiCloud.Core.Island;
 using DynamiCloud.Core.Settings;
 using DynamiCloud.Infrastructure.Startup;
+using DynamiCloud.Modules.Media;
 using DynamiCloud.Modules.Timer;
 using Microsoft.Extensions.Logging;
 
@@ -61,8 +62,9 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
 
     public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, TimerModule timer, ClockModule clock,
         UpdateCoordinator updates, IDialogService dialogs, ISettingsStore settings, AutoStart autoStart,
-        ILogger<IslandViewModel> logger)
+        ILogger<IslandViewModel> logger, MediaModule media)
     {
+        _media = media;
         _settings = settings;
         _autoStart = autoStart;
         _logger = logger;
@@ -102,6 +104,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         });
 
     private readonly ISettingsStore _settings;
+    private readonly MediaModule _media;
     private readonly AutoStart _autoStart;
     private readonly ILogger<IslandViewModel> _logger;
 
@@ -260,6 +263,22 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         IsStopwatchActive = _timer.IsStopwatchActive;
         IsClockEnabled = _clock.IsEnabled;
         StartWithWindows = _autoStart.IsEnabled;
+    }
+
+    /// <summary>Entradas del menú para elegir o fijar la sesión multimedia (se piden al abrirlo).</summary>
+    public IReadOnlyList<MediaMenuEntry> MediaMenuEntries() =>
+        MediaMenu.Build(_media.GetSessions(), _settings.Current.Media);
+
+    public void ExecuteMediaMenu(MediaMenuEntry entry)
+    {
+        if (entry.SessionId is { } id)
+            _media.ChooseSession(id);
+        else if (entry.FixApp is { } app)
+        {
+            var fix = !entry.IsChecked;
+            _settings.Update(s => s with { Media = s.Media with { PreferredApp = fix ? app : "" } });
+            _logger.LogInformation("Aplicación multimedia {State}: {App}", fix ? "fijada" : "sin fijar", MediaModule.FriendlyAppName(app));
+        }
     }
 
     [RelayCommand]
