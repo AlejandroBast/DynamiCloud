@@ -17,6 +17,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DynamiCloud.Application", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DynamiCloud.Application.Tests", "tests\DynamiCloud.Application.Tests\DynamiCloud.Application.Tests.csproj", "{0D43C74D-8FE2-4B3E-85C0-29C33DC3E5A0}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DynamiCloud.Infrastructure", "src\DynamiCloud.Infrastructure\DynamiCloud.Infrastructure.csproj", "{354CC93D-0F45-4161-82FE-009DF4B8CAC7}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -87,6 +89,18 @@ Global
 		{0D43C74D-8FE2-4B3E-85C0-29C33DC3E5A0}.Release|x64.Build.0 = Release|Any CPU
 		{0D43C74D-8FE2-4B3E-85C0-29C33DC3E5A0}.Release|x86.ActiveCfg = Release|Any CPU
 		{0D43C74D-8FE2-4B3E-85C0-29C33DC3E5A0}.Release|x86.Build.0 = Release|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Debug|x64.Build.0 = Debug|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Debug|x86.Build.0 = Debug|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Release|x64.ActiveCfg = Release|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Release|x64.Build.0 = Release|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Release|x86.ActiveCfg = Release|Any CPU
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -97,5 +111,6 @@ Global
 		{EC302643-356F-4203-AB9A-14A049B53E43} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{3319F67A-4A4D-4BD6-851E-1444BABAB479} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 		{0D43C74D-8FE2-4B3E-85C0-29C33DC3E5A0} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{354CC93D-0F45-4161-82FE-009DF4B8CAC7} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal

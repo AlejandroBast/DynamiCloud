@@ -98,6 +98,11 @@
                               IsChecked="{Binding DoNotDisturb, Mode=OneWay}" />
                     <MenuItem Header="Ocultar 3 s" Command="{Binding HideBrieflyCommand}" />
                     <Separator />
+                    <MenuItem Header="Buscar actualizaciones" Command="{Binding CheckUpdatesCommand}" />
+                    <MenuItem Header="Descargar actualización" Command="{Binding DownloadUpdateCommand}" />
+                    <MenuItem Header="Instalar y reiniciar" Command="{Binding InstallUpdateCommand}" />
+                    <MenuItem Header="{Binding VersionLabel}" IsEnabled="False" />
+                    <Separator />
                     <MenuItem Header="Salir" Click="Exit_Click" />
                 </ContextMenu>
             </Border.ContextMenu>

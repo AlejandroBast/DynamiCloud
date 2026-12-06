@@ -95,9 +95,10 @@ public sealed class StateManager : IDisposable
 
             if (next != Current)
             {
+                if (next.State != Current.State)
+                    _logger.LogDebug("Isla: {Previous} -> {State}", Current.State, next.State);
                 Current = next;
                 changed = next;
-                _logger.LogDebug("Isla: {State}", next.State);
             }
 
             // Se publica dentro del cerrojo para mantener el orden de las presentaciones.

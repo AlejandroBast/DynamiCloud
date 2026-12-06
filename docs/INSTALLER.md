@@ -1,0 +1,76 @@
+# Instalador y actualizador (prototipo v0.0.2)
+
+Estado: **prototipo**. Valida la estrategia de la especificación (§9 y §10) con
+[Velopack](https://docs.velopack.io/) 1.2.161. Todavía no hay releases publicadas.
+
+## Generar paquetes
+
+Requisitos: .NET SDK 10. La herramienta `vpk` se fija en `dotnet-tools.json` y se
+restaura sola.
+
+```powershell
+./installer/pack.ps1 -Version 0.0.2
+```
+
+El script publica la app autocontenida para `win-x64` (sin exigir el runtime de .NET
+al usuario) y deja en `artifacts/releases/` (excluido de git):
+
+| Archivo | Uso |
+|---|---|
+| `DynamiCloud-win-Setup.exe` | Instalador por usuario, sin administrador |
+| `DynamiCloud-<v>-full.nupkg` | Paquete completo de actualización |
+| `DynamiCloud-<v>-delta.nupkg` | Diferencias con la versión anterior, si existe en la carpeta |
+| `releases.win.json`, `RELEASES`, `assets.win.json` | Manifiesto que consulta el actualizador |
+| `DynamiCloud-win-Portable.zip` | Generado siempre por Velopack; **no** se publica como descarga principal |
+
+Medido en el prototipo: Setup ≈ 72 MB, paquete completo ≈ 65 MB, delta 0.0.2 → 0.0.3 ≈ 0.1 MB.
+
+## Decisiones
+
+- **Rutas.** Velopack instala en `%LOCALAPPDATA%\DynamiCloud` y borra esa carpeta al
+  desinstalar. Los datos del usuario (registros y, más adelante, `settings.json`) viven
+  aparte, en `%LOCALAPPDATA%\DynamiCloudData`, para poder conservarlos. La variable
+  `DYNAMICLOUD_DATA` cambia esa ruta (útil en pruebas).
+- **Arranque.** `Program.Main` ejecuta `VelopackApp.Build().Run()` antes que nada (ganchos
+  de instalación, actualización y desinstalación) y después adquiere la instancia única.
+- **Origen de actualizaciones.** GitHub Releases de `AlejandroBast/DynamiCloud` por HTTPS.
+  Para probar en local, `DYNAMICLOUD_UPDATE_SOURCE=<carpeta con paquetes>`.
+- **Consentimiento.** Buscar, descargar e instalar son acciones separadas del menú
+  contextual. Instalar pide confirmación porque cierra y reabre la app. No hay
+  comprobación automática todavía (v0.1.0: al iniciar con retraso, máx. 1 vez/24 h).
+- **Sin degradar.** Si el origen ofrece una versión anterior, se trata como "actualizado".
+- **Aplicación.** Velopack sustituye los binarios con su proceso auxiliar al cerrar la
+  app; el módulo nunca sobrescribe archivos en uso.
+
+## Firma y autenticidad — PENDIENTE
+
+Velopack comprueba la suma SHA-256 de cada paquete contra el manifiesto, pero ese
+manifiesto procede del mismo origen. **Un hash sin autenticación no basta** (§10). Antes
+de la primera release pública (v0.1.0) hay que:
+
+1. Conseguir un certificado de firma de código (o Azure Trusted Signing).
+2. Firmar binarios e instalador con `vpk pack --signParams "..."` o `--azureTrustedSignFile`.
+3. Verificar la firma Authenticode del paquete descargado antes de aplicarlo, o
+   publicar el manifiesto firmado con una clave pública anclada en la app.
+4. Mientras no exista firma, indicarlo en las notas de la release y avisar de que
+   SmartScreen puede mostrar una advertencia. Nunca pedir que se desactive.
+
+## Recuperación — PENDIENTE DE PROBAR
+
+Velopack conserva la versión actual si la descarga o la verificación fallan (cubierto
+por pruebas del `UpdateCoordinator` con un servicio simulado). No se promete rollback
+automático tras aplicar una versión defectuosa: la recuperación documentada es
+reinstalar con el último `Setup.exe` oficial.
+
+## Prueba manual de extremo a extremo (pendiente)
+
+En una VM o cuenta de pruebas, no en el equipo de desarrollo principal:
+
+1. `./installer/pack.ps1 -Version 0.0.2` y `-Version 0.0.3` en la misma carpeta.
+2. Ejecutar `artifacts/releases/DynamiCloud-win-Setup.exe` (instala 0.0.2 sin administrador).
+3. Cerrar la app y abrirla con `DYNAMICLOUD_UPDATE_SOURCE` apuntando a `artifacts\releases`.
+4. Clic derecho > Buscar actualizaciones → "Nueva versión disponible 0.0.3".
+5. Descargar → Instalar y reiniciar → confirmar. Debe reabrirse en 0.0.3.
+6. Comprobar que `%LOCALAPPDATA%\DynamiCloudData\logs` sigue intacto.
+7. Alterar un byte de un `.nupkg` y repetir: la descarga debe fallar y conservar la versión.
+8. Desinstalar desde Configuración de Windows > Aplicaciones: desaparecen binarios y accesos.

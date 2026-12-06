@@ -2,7 +2,9 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DynamiCloud.App.Demo;
+using DynamiCloud.App.Services;
 using DynamiCloud.Application.Island;
+using DynamiCloud.Application.Updates;
 using DynamiCloud.Core.Activities;
 using DynamiCloud.Core.Events;
 using DynamiCloud.Core.Island;
@@ -37,14 +39,49 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _doNotDisturb;
 
-    public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo)
+    public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, UpdateCoordinator updates, IDialogService dialogs)
     {
         _stateManager = state;
         _demo = demo;
+        _updates = updates;
+        _dialogs = dialogs;
         _dispatcher = Dispatcher.CurrentDispatcher;
         _subscription = bus.Subscribe<IslandPresentationChanged>(p => _dispatcher.BeginInvoke(() => Apply(p)));
+        _updates.StateChanged += OnUpdateStateChanged;
         Apply(state.Current);
     }
+
+    private readonly UpdateCoordinator _updates;
+    private readonly IDialogService _dialogs;
+
+    /// <summary>Versión instalada, para el menú.</summary>
+    public string VersionLabel => $"DynamiCloud {_updates.CurrentVersion}";
+
+    private void OnUpdateStateChanged(object? sender, EventArgs e) =>
+        _dispatcher.BeginInvoke(() =>
+        {
+            DownloadUpdateCommand.NotifyCanExecuteChanged();
+            InstallUpdateCommand.NotifyCanExecuteChanged();
+        });
+
+    [RelayCommand]
+    private Task CheckUpdates() => _updates.CheckAsync();
+
+    [RelayCommand(CanExecute = nameof(CanDownloadUpdate))]
+    private Task DownloadUpdate() => _updates.DownloadAsync();
+
+    private bool CanDownloadUpdate() => _updates.CanDownload;
+
+    [RelayCommand(CanExecute = nameof(CanInstallUpdate))]
+    private void InstallUpdate()
+    {
+        // No cerrar ni reiniciar sin confirmación (SPECIFICATION.md §10).
+        if (_dialogs.Confirm("Instalar actualización",
+                $"DynamiCloud se cerrará, instalará la versión {_updates.AvailableVersion} y se volverá a abrir.\n¿Continuar?"))
+            _updates.InstallAndRestart();
+    }
+
+    private bool CanInstallUpdate() => _updates.CanInstall;
 
     private void Apply(IslandPresentationChanged p)
     {
@@ -89,5 +126,9 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void DemoBattery() => _demo.ShowBatteryAlert();
 
-    public void Dispose() => _subscription.Dispose();
+    public void Dispose()
+    {
+        _updates.StateChanged -= OnUpdateStateChanged;
+        _subscription.Dispose();
+    }
 }
