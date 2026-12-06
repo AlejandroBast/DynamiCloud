@@ -160,6 +160,96 @@ public class MediaModuleTests
         Assert.Equal("0:03", LastContent().Trailing);
     }
 
+    private static IEnumerable<string> ActionIds(ActivityContent content) =>
+        content.Actions?.Items.Select(a => a.Id) ?? [];
+
+    [Fact]
+    public async Task Single_session_offers_no_switch()
+    {
+        await _module.StartAsync(CancellationToken.None);
+        _source.Set(new MediaSnapshot([Session("a", MediaPlaybackState.Playing)], "a"));
+
+        Assert.DoesNotContain(MediaModule.ActionSwitchSession, ActionIds(LastContent()));
+        Assert.Equal("Artista", LastContent().Subtitle);
+    }
+
+    [Fact]
+    public async Task Several_sessions_offer_switch_and_name_the_app()
+    {
+        await _module.StartAsync(CancellationToken.None);
+        _source.Set(new MediaSnapshot(
+            [Session("Spotify", MediaPlaybackState.Playing), Session("Brave", MediaPlaybackState.Paused)], "Spotify"));
+
+        var content = LastContent();
+        var action = content.Actions!.Items.Single(a => a.Id == MediaModule.ActionSwitchSession);
+        Assert.Equal("Cambiar a Brave", action.Label);
+        Assert.Equal("Artista · Spotify", content.Subtitle);
+    }
+
+    [Fact]
+    public async Task Switch_pins_the_next_session_and_actions_follow_it()
+    {
+        await _module.StartAsync(CancellationToken.None);
+        var a = Session("a", MediaPlaybackState.Playing);
+        var b = Session("b", MediaPlaybackState.Paused);
+        _source.Set(new MediaSnapshot([a, b], "a"));
+
+        _bus.Publish(new ActivityActionInvoked(MediaModule.ActivityKey, MediaModule.ActionSwitchSession));
+        Assert.Equal("b", _module.ShownSessionId);
+        Assert.Equal("b", _module.PinnedSessionId);
+
+        // Aunque el sistema siga marcando "a" como actual, se respeta la elección.
+        _source.Set(new MediaSnapshot([a, b with { Title = "Otro tema" }], "a"));
+        Assert.Equal("Otro tema", LastContent().Title);
+
+        _bus.Publish(new ActivityActionInvoked(MediaModule.ActivityKey, MediaModule.ActionPlayPause));
+        Assert.Equal(("b", MediaCommand.TogglePlayPause), Assert.Single(_source.Executed));
+
+        // Circular: de "b" vuelve a "a".
+        _module.SwitchSession();
+        Assert.Equal("a", _module.ShownSessionId);
+    }
+
+    [Fact]
+    public async Task Pin_expires_when_its_session_stops()
+    {
+        await _module.StartAsync(CancellationToken.None);
+        var a = Session("a", MediaPlaybackState.Playing);
+        var b = Session("b", MediaPlaybackState.Playing);
+        _source.Set(new MediaSnapshot([a, b], "a"));
+        _module.SwitchSession();
+        Assert.Equal("b", _module.ShownSessionId);
+
+        _source.Set(new MediaSnapshot([a, b with { State = MediaPlaybackState.Stopped }], "a"));
+        Assert.Null(_module.PinnedSessionId);
+        Assert.Equal("a", _module.ShownSessionId);
+
+        // Si "b" vuelve, no se recupera la elección antigua: manda el sistema.
+        _source.Set(new MediaSnapshot([a, b], "a"));
+        Assert.Equal("a", _module.ShownSessionId);
+    }
+
+    [Fact]
+    public void Next_session_is_circular_and_null_with_one()
+    {
+        var a = Session("a", MediaPlaybackState.Playing);
+        var b = Session("b", MediaPlaybackState.Paused);
+        var c = Session("c", MediaPlaybackState.Paused);
+
+        Assert.Same(b, MediaModule.NextSession([a, b, c], "a"));
+        Assert.Same(a, MediaModule.NextSession([a, b, c], "c"));
+        Assert.Null(MediaModule.NextSession([a], "a"));
+    }
+
+    [Fact]
+    public void Pinned_session_wins_over_system_current()
+    {
+        var a = Session("a", MediaPlaybackState.Playing);
+        var b = Session("b", MediaPlaybackState.Paused);
+        Assert.Same(b, MediaModule.SelectSession(new MediaSnapshot([a, b], "a"), "b"));
+        Assert.Same(a, MediaModule.SelectSession(new MediaSnapshot([a, b], "a"), "gone"));
+    }
+
     [Fact]
     public void Equal_actions_compare_by_value()
     {
