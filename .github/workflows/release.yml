@@ -76,6 +76,16 @@ jobs:
           dotnet @vpkArgs
           if ($LASTEXITCODE) { throw "vpk upload falló" }
 
+      # vpk incluye las notas en el paquete, pero no en la descripción de la release.
+      - name: Notas de la versión en el borrador
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $notes = "docs/releases/${{ steps.version.outputs.version }}.md"
+          if (Test-Path $notes) { gh release edit "${{ github.ref_name }}" --notes-file $notes }
+          else { Write-Host "Sin $notes: el borrador queda sin descripción" }
+
       - name: Guardar paquetes como artefacto
         uses: actions/upload-artifact@v4
         with:
