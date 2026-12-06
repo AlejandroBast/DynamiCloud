@@ -28,7 +28,8 @@ public sealed class VelopackUpdateService : IUpdateService
 
     public string CurrentVersion =>
         _manager.CurrentVersion?.ToString()
-        ?? typeof(VelopackUpdateService).Assembly.GetName().Version?.ToString(3)
+        // Sin instalar (desarrollo): la versión del ejecutable, no la de esta biblioteca.
+        ?? (System.Reflection.Assembly.GetEntryAssembly() ?? typeof(VelopackUpdateService).Assembly).GetName().Version?.ToString(3)
         ?? "0.0.0";
 
     public async Task<UpdateCheckResult> CheckAsync(CancellationToken ct)

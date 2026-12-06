@@ -170,6 +170,39 @@
             </ScrollViewer>
         </TabItem>
 
+        <TabItem Header="Multimedia" AutomationProperties.AutomationId="MediaTab">
+            <ScrollViewer Style="{StaticResource Page}">
+                <StackPanel>
+                    <TextBlock Text="Multimedia" Style="{StaticResource SectionTitle}" />
+                    <TextBlock Text="Aplicación fijada" Style="{StaticResource GroupTitle}" Margin="0,0,0,8" />
+                    <StackPanel Orientation="Horizontal">
+                        <ComboBox ItemsSource="{Binding PreferredApps}" DisplayMemberPath="Label" SelectedValuePath="Value"
+                                  SelectedValue="{Binding PreferredApp}" Width="260"
+                                  AutomationProperties.AutomationId="PreferredApp" AutomationProperties.Name="Aplicación fijada" />
+                        <Button Content="Actualizar lista" Command="{Binding RefreshMediaAppsCommand}" Margin="8,0,0,0"
+                                AutomationProperties.AutomationId="RefreshMediaApps" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}"
+                               Text="Si la aplicación fijada tiene una sesión, la isla muestra esa aunque otra esté sonando. Sin aplicación fijada, la isla sigue la sesión que Windows considera actual. También puedes fijarla desde el menú de la isla." />
+
+                    <TextBlock Text="Aplicaciones ignoradas" Style="{StaticResource GroupTitle}" />
+                    <TextBlock Text="Sus sesiones nunca aparecen en la isla (por ejemplo, un navegador con vídeos de fondo)."
+                               Style="{StaticResource Hint}" />
+                    <ItemsControl ItemsSource="{Binding MediaApps}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:MediaAppToggle">
+                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsIgnored}"
+                                          AutomationProperties.AutomationId="{Binding Name, StringFormat=Ignore_{0}}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="Todavía no se ha detectado ninguna aplicación. Reproduce algo y pulsa «Actualizar lista»."
+                               Style="{StaticResource Hint}"
+                               Visibility="{Binding NoMediaApps, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </ScrollViewer>
+        </TabItem>
+
         <TabItem Header="Atajos" AutomationProperties.AutomationId="ShortcutsTab">
             <ScrollViewer Style="{StaticResource Page}">
                 <StackPanel>

@@ -1,6 +1,7 @@
 using DynamiCloud.Core.Activities;
 using DynamiCloud.Core.Events;
 using DynamiCloud.Core.Modules;
+using DynamiCloud.Core.Settings;
 using Microsoft.Extensions.Logging;
 
 namespace DynamiCloud.Modules.Media;
@@ -8,15 +9,17 @@ namespace DynamiCloud.Modules.Media;
 /// <summary>
 /// Motor multimedia universal (RF-01). Elige una sesión, la publica como actividad
 /// persistente y ejecuta las acciones del usuario solo sobre esa sesión.
-/// Selector básico: con varias sesiones, la acción "Cambiar de sesión" fija la siguiente;
-/// la elección se mantiene hasta que esa sesión se detiene o desaparece.
+/// Selección (SPECIFICATION.md §5): manual (elegida por el usuario mientras exista), fijada
+/// (aplicación preferida en <c>media.preferredApp</c>) o automática (la actual de Windows).
+/// Las aplicaciones de <c>media.ignoredApps</c> nunca se muestran.
 /// Privacidad: los títulos no se registran.
 /// </summary>
 public sealed class MediaModule(
     IMediaSessionSource source,
     IEventBus bus,
     TimeProvider time,
-    ILogger<MediaModule> logger) : IDynamiCloudModule, IAsyncDisposable
+    ILogger<MediaModule> logger,
+    ISettingsStore? settings = null) : IDynamiCloudModule, IAsyncDisposable
 {
     public const string ActivityKey = "media";
     public const string ActionPrevious = "media.previous";
@@ -32,6 +35,7 @@ public sealed class MediaModule(
     private string? _shownSessionId;
     private string? _pinnedSessionId;
     private bool _posted;
+    private readonly HashSet<string> _seenApps = new(StringComparer.OrdinalIgnoreCase);
 
     public string Id => "media";
     public string Name => "Multimedia";
@@ -41,6 +45,8 @@ public sealed class MediaModule(
     public async Task StartAsync(CancellationToken ct)
     {
         source.Changed += OnSourceChanged;
+        if (settings is not null)
+            settings.Changed += OnSettingsChanged;
         _actionSubscription = bus.Subscribe<ActivityActionInvoked>(OnActionInvoked);
         await source.StartAsync(ct).ConfigureAwait(false);
         Publish();
@@ -49,6 +55,8 @@ public sealed class MediaModule(
     public Task StopAsync(CancellationToken ct)
     {
         source.Changed -= OnSourceChanged;
+        if (settings is not null)
+            settings.Changed -= OnSettingsChanged;
         _actionSubscription?.Dispose();
         lock (_gate)
         {
@@ -73,22 +81,65 @@ public sealed class MediaModule(
         get { lock (_gate) return _pinnedSessionId; }
     }
 
-    /// <summary>Sesiones que pueden mostrarse (no detenidas), en el orden del sistema.</summary>
-    public static IReadOnlyList<MediaSessionInfo> EligibleSessions(MediaSnapshot snapshot) =>
-        snapshot.Sessions.Where(s => s.State != MediaPlaybackState.Stopped).ToList();
+    /// <summary>Aplicaciones con sesión vista desde el arranque (AUMID), para elegir en la configuración.</summary>
+    public IReadOnlyList<string> SeenApps
+    {
+        get { lock (_gate) return _seenApps.Order(StringComparer.OrdinalIgnoreCase).ToList(); }
+    }
 
     /// <summary>
-    /// Selección: la sesión fijada por el usuario si sigue disponible; si no, la actual
-    /// del sistema; si no, la primera que se está reproduciendo; si no, la primera con título.
+    /// Sesiones que pueden mostrarse (no detenidas ni de aplicaciones ignoradas), en el orden del sistema.
     /// </summary>
-    public static MediaSessionInfo? SelectSession(MediaSnapshot snapshot, string? pinnedSessionId = null)
+    public static IReadOnlyList<MediaSessionInfo> EligibleSessions(MediaSnapshot snapshot, MediaSettings? preferences = null) =>
+        snapshot.Sessions
+            .Where(s => s.State != MediaPlaybackState.Stopped && preferences?.IsIgnored(s.SourceApp) != true)
+            .ToList();
+
+    /// <summary>
+    /// Selección, en orden: la sesión elegida por el usuario si sigue disponible; una de la
+    /// aplicación fijada (la que suena, si hay varias); la actual del sistema; la primera que
+    /// se está reproduciendo; la primera con título.
+    /// </summary>
+    public static MediaSessionInfo? SelectSession(MediaSnapshot snapshot, string? pinnedSessionId = null,
+        MediaSettings? preferences = null)
     {
-        var sessions = EligibleSessions(snapshot);
+        var sessions = EligibleSessions(snapshot, preferences);
+        var preferred = preferences is null ? [] : sessions.Where(s => preferences.IsPreferred(s.SourceApp)).ToList();
         return (pinnedSessionId is null ? null : sessions.FirstOrDefault(s => s.Id == pinnedSessionId))
+            ?? preferred.FirstOrDefault(s => s.State == MediaPlaybackState.Playing)
+            ?? preferred.FirstOrDefault()
             ?? sessions.FirstOrDefault(s => s.Id == snapshot.CurrentSessionId)
             ?? sessions.FirstOrDefault(s => s.State == MediaPlaybackState.Playing)
             ?? sessions.FirstOrDefault(s => s.Title is not null);
     }
+
+    /// <summary>Sesiones que el usuario puede elegir, con la mostrada marcada.</summary>
+    public IReadOnlyList<MediaSessionChoice> GetSessions()
+    {
+        lock (_gate)
+        {
+            return EligibleSessions(source.GetSnapshot(), Preferences)
+                .Select(s => new MediaSessionChoice(s.Id, s.SourceApp, FriendlyAppName(s.SourceApp), s.Title,
+                    s.State == MediaPlaybackState.Playing, s.Id == _shownSessionId))
+                .ToList();
+        }
+    }
+
+    /// <summary>Muestra esa sesión hasta que se detenga o se cierre (selección manual).</summary>
+    public void ChooseSession(string sessionId)
+    {
+        lock (_gate)
+        {
+            var session = EligibleSessions(source.GetSnapshot(), Preferences).FirstOrDefault(s => s.Id == sessionId);
+            if (session is null)
+                return;
+            _pinnedSessionId = session.Id;
+            logger.LogInformation("Sesión multimedia elegida por el usuario: {App}", FriendlyAppName(session.SourceApp));
+        }
+        Publish();
+    }
+
+    private MediaSettings? Preferences => settings?.Current.Media;
 
     /// <summary>Sesión que sigue a <paramref name="currentId"/> en orden circular, o null si solo hay una.</summary>
     public static MediaSessionInfo? NextSession(IReadOnlyList<MediaSessionInfo> sessions, string currentId)
@@ -109,7 +160,7 @@ public sealed class MediaModule(
         {
             if (_shownSessionId is null)
                 return;
-            var next = NextSession(EligibleSessions(source.GetSnapshot()), _shownSessionId);
+            var next = NextSession(EligibleSessions(source.GetSnapshot(), Preferences), _shownSessionId);
             if (next is null)
                 return;
             _pinnedSessionId = next.Id;
@@ -199,18 +250,36 @@ public sealed class MediaModule(
 
     private void OnSourceChanged(object? sender, EventArgs e) => Publish();
 
+    private MediaSettings? _appliedPreferences;
+
+    private void OnSettingsChanged(object? sender, AppSettings e)
+    {
+        lock (_gate)
+        {
+            if (Equals(e.Media, _appliedPreferences))
+                return;
+            // Fijar o ignorar una aplicación es una decisión más reciente que la elección manual.
+            _pinnedSessionId = null;
+        }
+        Publish();
+    }
+
     private void Publish()
     {
         lock (_gate)
         {
             var snapshot = source.GetSnapshot();
-            var eligible = EligibleSessions(snapshot);
+            var preferences = Preferences;
+            _appliedPreferences = preferences;
+            foreach (var s in snapshot.Sessions)
+                _seenApps.Add(s.SourceApp);
+            var eligible = EligibleSessions(snapshot, preferences);
 
             // La elección del usuario caduca cuando su sesión se detiene o se cierra.
             if (_pinnedSessionId is not null && eligible.All(s => s.Id != _pinnedSessionId))
                 _pinnedSessionId = null;
 
-            var session = SelectSession(snapshot, _pinnedSessionId);
+            var session = SelectSession(snapshot, _pinnedSessionId, preferences);
             if (session is null)
             {
                 _shownSessionId = null;
