@@ -20,4 +20,6 @@ public enum ModuleState
     Running,
     Stopped,
     Faulted,
+    /// <summary>Desactivado por el usuario; no se inicia.</summary>
+    Disabled,
 }

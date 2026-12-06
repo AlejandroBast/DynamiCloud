@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
     Publica DynamiCloud autocontenido (win-x64) y genera el instalador y los paquetes de actualización con Velopack.
 
@@ -51,6 +51,7 @@ try {
         --mainExe DynamiCloud.exe `
         --packTitle DynamiCloud `
         --packAuthors AlejandroBast `
+        --icon (Join-Path $root "assets\branding\dynamicloud.ico") `
         --runtime $Runtime `
         --outputDir $OutputDir
     if ($LASTEXITCODE) { throw "vpk pack falló" }

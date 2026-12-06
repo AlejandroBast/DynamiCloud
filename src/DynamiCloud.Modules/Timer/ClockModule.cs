@@ -12,6 +12,7 @@ namespace DynamiCloud.Modules.Timer;
 /// </summary>
 public sealed class ClockModule(IEventBus bus, TimeProvider time) : IDynamiCloudModule, IDisposable
 {
+    public const string ModuleId = "clock";
     public const string ActivityKey = "clock";
 
     private readonly Lock _gate = new();
@@ -19,7 +20,7 @@ public sealed class ClockModule(IEventBus bus, TimeProvider time) : IDynamiCloud
     private bool _enabled;
     private bool _running;
 
-    public string Id => "clock";
+    public string Id => ModuleId;
     public string Name => "Reloj";
 
     /// <summary>Cultura para el formato de hora y fecha (la del sistema por defecto).</summary>
