@@ -245,5 +245,7 @@ public partial class MainWindow : Window
 
     private void ContextMenu_Opened(object sender, RoutedEventArgs e) => _viewModel.RefreshMenuState();
 
+    private void Settings_Click(object sender, RoutedEventArgs e) => ((App)System.Windows.Application.Current).OpenSettings();
+
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 }

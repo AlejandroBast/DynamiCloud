@@ -47,4 +47,25 @@ public class AppSettingsTests
     [InlineData("demo", true)]
     public void Module_lookup_by_id(string id, bool expected) =>
         Assert.Equal(expected, AppSettings.Default.Modules.IsEnabled(id));
+
+    [Theory]
+    [InlineData("media")]
+    [InlineData("volume")]
+    [InlineData("battery")]
+    [InlineData("clock")]
+    [InlineData("timer")]
+    [InlineData("notifications")]
+    [InlineData("systemMonitor")]
+    public void Module_can_be_switched_by_id(string id)
+    {
+        var modules = AppSettings.Default.Modules;
+        var on = modules.With(id, true);
+        var off = modules.With(id, false);
+        Assert.True(on.IsEnabled(id));
+        Assert.False(off.IsEnabled(id));
+    }
+
+    [Fact]
+    public void Unknown_module_id_changes_nothing() =>
+        Assert.Equal(AppSettings.Default.Modules, AppSettings.Default.Modules.With("demo", false));
 }
