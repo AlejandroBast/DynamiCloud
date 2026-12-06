@@ -1,5 +1,7 @@
 using DynamiCloud.Core.Modules;
+using DynamiCloud.Modules.Battery;
 using DynamiCloud.Modules.Media;
+using DynamiCloud.Modules.Volume;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DynamiCloud.Modules;
@@ -12,6 +14,14 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IMediaSessionSource, GsmtcMediaSource>();
         services.AddSingleton<MediaModule>();
         services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<MediaModule>());
+
+        services.AddSingleton<IAudioEndpointSource, CoreAudioEndpointSource>();
+        services.AddSingleton<VolumeModule>();
+        services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<VolumeModule>());
+
+        services.AddSingleton<IPowerSource, WindowsPowerSource>();
+        services.AddSingleton<BatteryModule>();
+        services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<BatteryModule>());
         return services;
     }
 }
