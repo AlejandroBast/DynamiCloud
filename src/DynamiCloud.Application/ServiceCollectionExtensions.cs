@@ -23,6 +23,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<StateManager>();
         services.AddSingleton<ModuleManager>();
         services.AddSingleton<Updates.UpdateCoordinator>();
+        services.AddSingleton<Updates.AutoUpdateScheduler>();
         return services;
     }
 }

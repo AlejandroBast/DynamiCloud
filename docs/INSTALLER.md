@@ -36,8 +36,13 @@ Medido en el prototipo: Setup ≈ 72 MB, paquete completo ≈ 65 MB, delta 0.0.2
 - **Origen de actualizaciones.** GitHub Releases de `AlejandroBast/DynamiCloud` por HTTPS.
   Para probar en local, `DYNAMICLOUD_UPDATE_SOURCE=<carpeta con paquetes>`.
 - **Consentimiento.** Buscar, descargar e instalar son acciones separadas del menú
-  contextual. Instalar pide confirmación porque cierra y reabre la app. No hay
-  comprobación automática todavía (v0.1.0: al iniciar con retraso, máx. 1 vez/24 h).
+  contextual. Instalar pide confirmación porque cierra y reabre la app.
+- **Comprobación automática.** `AutoUpdateScheduler`, solo en la versión instalada y con
+  `updates.autoCheck` (activado por defecto, desactivable en el menú "Buscar automáticamente").
+  Espera 2 min tras arrancar y como mucho una vez cada `checkIntervalHours` (24 h), también
+  entre reinicios (`updates.lastCheck` en `settings.json`; un fallo también cuenta). Es
+  silenciosa salvo si hay versión nueva. Con `autoInstall` solo se descarga: instalar sigue
+  pidiendo confirmación. `channel` aún no se usa (solo versiones estables).
 - **Sin degradar.** Si el origen ofrece una versión anterior, se trata como "actualizado".
 - **Inicio con Windows.** Opcional y desactivado por defecto. Se registra en
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` apuntando al lanzador estable

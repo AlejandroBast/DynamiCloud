@@ -36,16 +36,26 @@ public sealed class UpdateCoordinator(IUpdateService updates, IEventBus bus, ILo
 
     public string CurrentVersion => updates.CurrentVersion;
 
+    /// <summary>False en compilaciones de desarrollo (no instaladas).</summary>
+    public bool IsSupported => updates.IsSupported;
+
     public event EventHandler? StateChanged;
 
     public bool CanDownload => State == UpdateState.Available;
 
     public bool CanInstall => State == UpdateState.ReadyToInstall;
 
-    public async Task CheckAsync(CancellationToken ct = default)
+    /// <summary>Comprobación pedida por el usuario: informa siempre del resultado.</summary>
+    public Task<UpdateState?> CheckAsync(CancellationToken ct = default) => CheckAsync(silent: false, ct);
+
+    /// <summary>
+    /// Busca una versión nueva. En modo silencioso (comprobación automática) solo se avisa
+    /// en la isla si hay una versión disponible. Devuelve null si ya había otra operación en curso.
+    /// </summary>
+    public async Task<UpdateState?> CheckAsync(bool silent, CancellationToken ct = default)
     {
         if (!await _busy.WaitAsync(0, ct).ConfigureAwait(false))
-            return; // Evita ejecuciones simultáneas.
+            return null; // Evita ejecuciones simultáneas.
         try
         {
             SetState(UpdateState.Checking);
@@ -55,11 +65,13 @@ public sealed class UpdateCoordinator(IUpdateService updates, IEventBus bus, ILo
             {
                 case UpdateCheckStatus.NotSupported:
                     SetState(UpdateState.NotSupported);
-                    Notify("Actualizaciones no disponibles", "Solo en la versión instalada", "", TimeSpan.FromSeconds(3));
+                    if (!silent)
+                        Notify("Actualizaciones no disponibles", "Solo en la versión instalada", "", TimeSpan.FromSeconds(3));
                     break;
                 case UpdateCheckStatus.UpToDate:
                     SetState(UpdateState.UpToDate);
-                    Notify("DynamiCloud está actualizado", null, "", TimeSpan.FromSeconds(3), trailing: updates.CurrentVersion);
+                    if (!silent)
+                        Notify("DynamiCloud está actualizado", null, "", TimeSpan.FromSeconds(3), trailing: updates.CurrentVersion);
                     break;
                 case UpdateCheckStatus.Available:
                     AvailableVersion = result.Version;
@@ -68,9 +80,11 @@ public sealed class UpdateCoordinator(IUpdateService updates, IEventBus bus, ILo
                     break;
                 default:
                     SetState(UpdateState.Failed);
-                    Notify("No se pudo buscar actualizaciones", null, "", TimeSpan.FromSeconds(3), ActivityAccent.Red);
+                    if (!silent)
+                        Notify("No se pudo buscar actualizaciones", null, "", TimeSpan.FromSeconds(3), ActivityAccent.Red);
                     break;
             }
+            return State;
         }
         finally
         {
