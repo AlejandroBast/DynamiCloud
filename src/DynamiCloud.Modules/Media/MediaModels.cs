@@ -58,3 +58,8 @@ public interface IMediaSessionSource : IAsyncDisposable
 
     Task<bool> ExecuteAsync(string sessionId, MediaCommand command, CancellationToken ct);
 }
+
+/// <summary>Sesión que el usuario puede elegir en el menú.</summary>
+/// <param name="AppName">Nombre legible de la aplicación.</param>
+/// <param name="IsShown">Es la que se muestra ahora en la isla.</param>
+public sealed record MediaSessionChoice(string Id, string SourceApp, string AppName, string? Title, bool IsPlaying, bool IsShown);

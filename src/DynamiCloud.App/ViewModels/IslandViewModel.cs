@@ -2,6 +2,7 @@ using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using DynamiCloud.App.Demo;
+using DynamiCloud.App.Interop;
 using DynamiCloud.App.Services;
 using DynamiCloud.Application.Island;
 using DynamiCloud.Application.Updates;
@@ -10,6 +11,7 @@ using DynamiCloud.Core.Events;
 using DynamiCloud.Core.Island;
 using DynamiCloud.Core.Settings;
 using DynamiCloud.Infrastructure.Startup;
+using DynamiCloud.Modules.Media;
 using DynamiCloud.Modules.Timer;
 using Microsoft.Extensions.Logging;
 
@@ -55,10 +57,14 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _autoCheckUpdates;
 
+    [ObservableProperty]
+    private bool _hideOnFullscreen;
+
     public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, TimerModule timer, ClockModule clock,
         UpdateCoordinator updates, IDialogService dialogs, ISettingsStore settings, AutoStart autoStart,
-        ILogger<IslandViewModel> logger)
+        ILogger<IslandViewModel> logger, MediaModule media)
     {
+        _media = media;
         _settings = settings;
         _autoStart = autoStart;
         _logger = logger;
@@ -75,10 +81,30 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _doNotDisturb = settings.Current.Behavior.DoNotDisturb;
         _startWithWindows = settings.Current.Behavior.StartWithWindows;
         _autoCheckUpdates = settings.Current.Updates.AutoCheck;
+        _hideOnFullscreen = settings.Current.Behavior.HideOnFullscreen;
+        settings.Changed += OnSettingsChanged;
         Apply(state.Current);
     }
 
+    /// <summary>
+    /// Cambios hechos en el panel de configuración (o en cualquier otro sitio): se aplican
+    /// al momento y el menú refleja el valor nuevo.
+    /// </summary>
+    private void OnSettingsChanged(object? sender, AppSettings s) =>
+        _dispatcher.BeginInvoke(() =>
+        {
+            DoNotDisturb = s.Behavior.DoNotDisturb;
+            _stateManager.SetDoNotDisturb(s.Behavior.DoNotDisturb);
+            HideOnFullscreen = s.Behavior.HideOnFullscreen;
+            AutoCheckUpdates = s.Updates.AutoCheck;
+            StartWithWindows = s.Behavior.StartWithWindows;
+            if (_clock.IsEnabled != s.Modules.Clock)
+                _clock.SetEnabled(s.Modules.Clock);
+            IsClockEnabled = _clock.IsEnabled;
+        });
+
     private readonly ISettingsStore _settings;
+    private readonly MediaModule _media;
     private readonly AutoStart _autoStart;
     private readonly ILogger<IslandViewModel> _logger;
 
@@ -131,8 +157,26 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     private ActivityViewModel? Map(ActiveActivity? a) =>
         a is null ? null : new ActivityViewModel(a.Content, actionId => _bus.Publish(new ActivityActionInvoked(a.Key, actionId)));
 
+    /// <summary>
+    /// Acción principal (clic en la bandeja, atajo). Si el usuario ocultó la isla,
+    /// primero la vuelve a mostrar.
+    /// </summary>
     [RelayCommand]
-    private void Activate() => _stateManager.Activate();
+    private void Activate()
+    {
+        if (_stateManager.HiddenBy.HasFlag(HideReason.User))
+            _stateManager.SetHidden(false);
+        else
+            _stateManager.Activate();
+    }
+
+    /// <summary>Oculta la isla hasta que se vuelva a pedir (RF-15).</summary>
+    [RelayCommand]
+    private void ToggleHidden()
+    {
+        var hidden = _stateManager.ToggleUserHidden();
+        _logger.LogInformation("Isla {State} por el usuario", hidden ? "oculta" : "visible");
+    }
 
     [RelayCommand]
     private void ToggleDoNotDisturb()
@@ -141,6 +185,29 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _stateManager.SetDoNotDisturb(DoNotDisturb);
         var value = DoNotDisturb;
         _settings.Update(s => s with { Behavior = s.Behavior with { DoNotDisturb = value } });
+    }
+
+    /// <summary>Lleva la isla al siguiente monitor y lo recuerda (RF-12).</summary>
+    [RelayCommand(CanExecute = nameof(HasSeveralDisplays))]
+    private void MoveToNextDisplay()
+    {
+        var displays = Displays.GetAll();
+        var current = DisplayLayout.Choose(displays, _settings.Current.Appearance.Display);
+        if (current is null || DisplayLayout.Next(displays, current) is not { } next)
+            return;
+        var preference = DisplayLayout.PreferenceFor(next);
+        _settings.Update(s => s with { Appearance = s.Appearance with { Display = preference } });
+        _logger.LogInformation("Isla movida a {Display}", next.DeviceName);
+    }
+
+    private static bool HasSeveralDisplays() => Displays.GetAll().Count > 1;
+
+    [RelayCommand]
+    private void ToggleHideOnFullscreen()
+    {
+        HideOnFullscreen = !HideOnFullscreen;
+        var value = HideOnFullscreen;
+        _settings.Update(s => s with { Behavior = s.Behavior with { HideOnFullscreen = value } });
     }
 
     [RelayCommand]
@@ -166,6 +233,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
             _logger.LogError(ex, "No se pudo cambiar el inicio con Windows");
         }
         StartWithWindows = _autoStart.IsEnabled;
+        MoveToNextDisplayCommand.NotifyCanExecuteChanged();
     }
 
     [RelayCommand]
@@ -197,6 +265,22 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         StartWithWindows = _autoStart.IsEnabled;
     }
 
+    /// <summary>Entradas del menú para elegir o fijar la sesión multimedia (se piden al abrirlo).</summary>
+    public IReadOnlyList<MediaMenuEntry> MediaMenuEntries() =>
+        MediaMenu.Build(_media.GetSessions(), _settings.Current.Media);
+
+    public void ExecuteMediaMenu(MediaMenuEntry entry)
+    {
+        if (entry.SessionId is { } id)
+            _media.ChooseSession(id);
+        else if (entry.FixApp is { } app)
+        {
+            var fix = !entry.IsChecked;
+            _settings.Update(s => s with { Media = s.Media with { PreferredApp = fix ? app : "" } });
+            _logger.LogInformation("Aplicación multimedia {State}: {App}", fix ? "fijada" : "sin fijar", MediaModule.FriendlyAppName(app));
+        }
+    }
+
     [RelayCommand]
     private void ToggleClock()
     {
@@ -216,6 +300,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _updates.StateChanged -= OnUpdateStateChanged;
+        _settings.Changed -= OnSettingsChanged;
         _subscription.Dispose();
     }
 }

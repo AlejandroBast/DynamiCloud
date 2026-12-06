@@ -23,6 +23,9 @@ public sealed class JsonSettingsStore : ISettingsStore
         ReadCommentHandling = JsonCommentHandling.Skip,
         AllowTrailingCommas = true,
         WriteIndented = true,
+        // Archivo local que el usuario puede editar a mano: "Ctrl+Alt+I" y no "Ctrl+Alt+I".
+        // No se incrusta en HTML, así que no hace falta escapar +, <, > ni acentos.
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     private readonly string _path;

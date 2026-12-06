@@ -16,7 +16,8 @@ TestResults/
 *.coveragexml
 artifacts/
 publish/
-Releases/
+# Salida por defecto de vpk en la raíz (no docs/releases: Windows no distingue mayúsculas).
+/Releases/
 
 # Rider
 .idea/

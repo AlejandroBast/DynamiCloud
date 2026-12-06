@@ -9,13 +9,14 @@
     <UseWPF>true</UseWPF>
     <!-- Solo para NotifyIcon (bandeja del sistema). -->
     <UseWindowsForms>true</UseWindowsForms>
-    <!-- WFO0003: el PPP lo declara app.manifest (PerMonitorV2) para WPF; WinForms no crea ventanas. -->
-    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <!-- WFO0003: el PPP lo declara app.manifest (PerMonitorV2) para WPF; WinForms no crea ventanas.
+         WPF0001: ThemeMode (tema Fluent oscuro del panel de configuración) aún es experimental. -->
+    <NoWarn>$(NoWarn);WFO0003;WPF0001</NoWarn>
     <AssemblyName>DynamiCloud</AssemblyName>
     <RootNamespace>DynamiCloud.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>..\..\assets\branding\dynamicloud.ico</ApplicationIcon>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>DynamiCloud</Product>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- Main propio (Program.cs): Velopack e instancia única antes de crear la App WPF. -->

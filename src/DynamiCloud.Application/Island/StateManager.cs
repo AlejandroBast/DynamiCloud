@@ -21,7 +21,7 @@ public sealed class StateManager : IDisposable
 
     private IReadOnlyList<ActiveActivity> _active = [];
     private IslandSelection _selection = IslandSelection.Empty;
-    private bool _hidden;
+    private HideReason _hidden;
     private bool _doNotDisturb;
 
     public StateManager(IEventBus bus, ILogger<StateManager> logger)
@@ -35,7 +35,9 @@ public sealed class StateManager : IDisposable
     /// <summary>Última presentación publicada.</summary>
     public IslandPresentationChanged Current { get; private set; }
 
-    public bool IsHidden { get { lock (_gate) return _hidden; } }
+    public bool IsHidden { get { lock (_gate) return _hidden != HideReason.None; } }
+
+    public HideReason HiddenBy { get { lock (_gate) return _hidden; } }
 
     public bool DoNotDisturb { get { lock (_gate) return _doNotDisturb; } }
 
@@ -63,7 +65,24 @@ public sealed class StateManager : IDisposable
 
     public void Collapse() => Update(() => _machine.Collapse());
 
-    public void SetHidden(bool hidden) => Update(() => _hidden = hidden);
+    /// <summary>Ocultación pedida por el usuario.</summary>
+    public void SetHidden(bool hidden) => SetHidden(HideReason.User, hidden);
+
+    /// <summary>Alterna la ocultación pedida por el usuario. Devuelve si queda oculta por él.</summary>
+    public bool ToggleUserHidden()
+    {
+        var hidden = false;
+        Update(() =>
+        {
+            _hidden ^= HideReason.User;
+            hidden = _hidden.HasFlag(HideReason.User);
+        });
+        return hidden;
+    }
+
+    /// <summary>Activa o retira un motivo de ocultación; los demás se conservan.</summary>
+    public void SetHidden(HideReason reason, bool hidden) =>
+        Update(() => _hidden = hidden ? _hidden | reason : _hidden & ~reason);
 
     public void SetDoNotDisturb(bool enabled) => Update(() => _doNotDisturb = enabled);
 
@@ -75,7 +94,7 @@ public sealed class StateManager : IDisposable
             mutate();
             _selection = PriorityManager.Select(_active, _doNotDisturb);
 
-            var baseState = _hidden ? IslandState.Hidden
+            var baseState = _hidden != HideReason.None ? IslandState.Hidden
                 : _selection.Primary is null ? IslandState.Idle
                 : _selection.Secondary is null ? IslandState.Active
                 : IslandState.Split;

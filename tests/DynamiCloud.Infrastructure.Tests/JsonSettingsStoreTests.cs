@@ -43,6 +43,30 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Media_preferences_survive_a_restart()
+    {
+        Open().Update(s => s with { Media = new MediaSettings { PreferredApp = "Spotify.exe", IgnoredApps = ["MSEdge"] } });
+
+        var reopened = Open();
+        Assert.Equal("Spotify.exe", reopened.Current.Media.PreferredApp);
+        Assert.Equal(["MSEdge"], reopened.Current.Media.IgnoredApps);
+
+        // Guardar lo mismo no se considera un cambio (la lista se compara por contenido).
+        var notified = 0;
+        reopened.Changed += (_, _) => notified++;
+        reopened.Update(s => s with { Media = new MediaSettings { PreferredApp = "Spotify.exe", IgnoredApps = ["MSEdge"] } });
+        Assert.Equal(0, notified);
+    }
+
+    [Fact]
+    public void Shortcuts_are_written_readable()
+    {
+        Open();
+        var text = File.ReadAllText(_paths.SettingsFile);
+        Assert.Contains("\"toggleExpand\": \"Ctrl+Alt+I\"", text);
+    }
+
+    [Fact]
     public void Update_persists_and_notifies()
     {
         var store = Open();

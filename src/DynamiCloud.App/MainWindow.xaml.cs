@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -118,17 +119,33 @@ public partial class MainWindow : Window
             exStyle | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
     }
 
-    /// <summary>Ancla la ventana arriba (centro, izquierda o derecha) del área de trabajo del monitor principal.</summary>
+    /// <summary>
+    /// Ancla la ventana arriba (centro, izquierda o derecha) del área de trabajo del monitor
+    /// elegido (RF-12). Si no está conectado, se usa el principal.
+    /// </summary>
     private void PositionWindow()
     {
-        var area = SystemParameters.WorkArea;
-        Left = _applied.Appearance.Position switch
+        var hwnd = new WindowInteropHelper(this).Handle;
+        var display = DisplayLayout.Choose(Displays.GetAll(), _applied.Appearance.Display);
+        if (hwnd == 0 || display is null)
         {
-            "TopLeft" => area.Left + SideMargin,
-            "TopRight" => area.Right - Width - SideMargin,
-            _ => area.Left + (area.Width - Width) / 2,
-        };
-        Top = area.Top;
+            var area = SystemParameters.WorkArea;
+            Left = area.Left + (area.Width - Width) / 2;
+            Top = area.Top;
+            return;
+        }
+        var (x, y) = DisplayLayout.WindowOrigin(display, Width, _applied.Appearance.Position, SideMargin);
+        Displays.MoveWindow(hwnd, x, y);
+    }
+
+    /// <summary>
+    /// Al pasar a un monitor con otra escala, WPF reescala la ventana; se recoloca con el
+    /// nuevo tamaño para que la isla siga centrada.
+    /// </summary>
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Dispatcher.BeginInvoke(PositionWindow);
     }
 
     /// <summary>Abre el menú de la isla junto al cursor (desde la bandeja del sistema).</summary>
@@ -227,7 +244,34 @@ public partial class MainWindow : Window
         IslandScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, duration) { EasingFunction = easing });
     }
 
-    private void ContextMenu_Opened(object sender, RoutedEventArgs e) => _viewModel.RefreshMenuState();
+    private const string MediaMenuTag = "media-session";
+
+    private void ContextMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        _viewModel.RefreshMenuState();
+        RebuildMediaMenu((ContextMenu)sender);
+    }
+
+    /// <summary>Sesiones multimedia al principio del menú; cambian con cada apertura.</summary>
+    private void RebuildMediaMenu(ContextMenu menu)
+    {
+        foreach (var old in menu.Items.OfType<FrameworkElement>().Where(i => Equals(i.Tag, MediaMenuTag)).ToList())
+            menu.Items.Remove(old);
+
+        var entries = _viewModel.MediaMenuEntries();
+        if (entries.Count == 0)
+            return;
+        var index = 0;
+        foreach (var entry in entries)
+        {
+            var item = new MenuItem { Header = entry.Header, IsChecked = entry.IsChecked, Tag = MediaMenuTag };
+            item.Click += (_, _) => _viewModel.ExecuteMediaMenu(entry);
+            menu.Items.Insert(index++, item);
+        }
+        menu.Items.Insert(index, new Separator { Tag = MediaMenuTag });
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e) => ((App)System.Windows.Application.Current).OpenSettings();
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 }

@@ -106,6 +106,49 @@ public class StateManagerTests
     }
 
     [Fact]
+    public void Hide_reasons_combine_until_all_are_cleared()
+    {
+        using var h = new CoreHarness();
+        h.Post(Persistent("media", EventPriorities.Media));
+
+        h.State.SetHidden(HideReason.Fullscreen, true);
+        h.State.SetHidden(HideReason.User, true);
+        h.State.SetHidden(HideReason.User, false); // "Ocultar 3 s" termina durante el juego
+        Assert.Equal(IslandState.Hidden, h.State.Current.State);
+        Assert.Equal(HideReason.Fullscreen, h.State.HiddenBy);
+
+        h.State.SetHidden(HideReason.Fullscreen, false);
+        Assert.Equal(IslandState.Active, h.State.Current.State);
+        Assert.False(h.State.IsHidden);
+    }
+
+    [Fact]
+    public void Toggle_user_hidden_keeps_other_reasons()
+    {
+        using var h = new CoreHarness();
+        h.Post(Persistent("media", EventPriorities.Media));
+        h.State.SetHidden(HideReason.Fullscreen, true);
+
+        Assert.True(h.State.ToggleUserHidden());
+        Assert.Equal(HideReason.Fullscreen | HideReason.User, h.State.HiddenBy);
+
+        Assert.False(h.State.ToggleUserHidden());
+        Assert.Equal(HideReason.Fullscreen, h.State.HiddenBy);
+
+        h.State.SetHidden(HideReason.Fullscreen, false);
+        Assert.Equal(IslandState.Active, h.State.Current.State);
+    }
+
+    [Fact]
+    public void Alerts_show_over_fullscreen()
+    {
+        using var h = new CoreHarness();
+        h.State.SetHidden(HideReason.Fullscreen, true);
+        h.Post(Transient("alarm", EventPriorities.Alarm));
+        Assert.Equal(IslandState.Alert, h.State.Current.State);
+    }
+
+    [Fact]
     public void Do_not_disturb_suppresses_temporary_events()
     {
         using var h = new CoreHarness();
