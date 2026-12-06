@@ -135,11 +135,34 @@
                         </StackPanel>
                     </StackPanel>
 
-                    <ContentPresenter Grid.Row="2" Margin="0,0,0,8" Content="{Binding}"
-                                      ContentTemplate="{StaticResource ProgressBarTemplate}"
-                                      Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" />
-                    <TextBlock Grid.Row="3" Style="{StaticResource IslandSecondaryText}" FontSize="11"
-                               HorizontalAlignment="Right" Text="{Binding Trailing}" />
+                    <Grid Grid.Row="2" Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ProgressBarTemplate}"
+                                          Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Grid.Column="1" Margin="10,0,0,0" Style="{StaticResource IslandSecondaryText}"
+                                   FontSize="11" Text="{Binding Trailing}" />
+                    </Grid>
+
+                    <!-- Solo se muestran las acciones que la actividad declara soportar. -->
+                    <ItemsControl Grid.Row="3" HorizontalAlignment="Center" ItemsSource="{Binding Actions}"
+                                  Visibility="{Binding HasActions, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:ActionViewModel">
+                                <Button Style="{StaticResource IslandActionButton}" Command="{Binding Command}"
+                                        ToolTip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
+                                    <TextBlock Style="{StaticResource IslandIcon}" FontSize="{Binding Size}" Text="{Binding Glyph}" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </Grid>
 
                 <!-- Temporary: evento breve -->

@@ -41,6 +41,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
 
     public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, UpdateCoordinator updates, IDialogService dialogs)
     {
+        _bus = bus;
         _stateManager = state;
         _demo = demo;
         _updates = updates;
@@ -51,6 +52,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         Apply(state.Current);
     }
 
+    private readonly IEventBus _bus;
     private readonly UpdateCoordinator _updates;
     private readonly IDialogService _dialogs;
 
@@ -94,7 +96,8 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         State = p.State;
     }
 
-    private static ActivityViewModel? Map(ActiveActivity? a) => a is null ? null : new ActivityViewModel(a.Content);
+    private ActivityViewModel? Map(ActiveActivity? a) =>
+        a is null ? null : new ActivityViewModel(a.Content, actionId => _bus.Publish(new ActivityActionInvoked(a.Key, actionId)));
 
     [RelayCommand]
     private void Activate() => _stateManager.Activate();
