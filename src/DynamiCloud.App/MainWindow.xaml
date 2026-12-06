@@ -108,6 +108,8 @@
                               IsChecked="{Binding StartWithWindows, Mode=OneWay}" />
                     <Separator />
                     <MenuItem Header="Buscar actualizaciones" Command="{Binding CheckUpdatesCommand}" />
+                    <MenuItem Header="Buscar automáticamente" Command="{Binding ToggleAutoCheckUpdatesCommand}"
+                              IsChecked="{Binding AutoCheckUpdates, Mode=OneWay}" />
                     <MenuItem Header="Descargar actualización" Command="{Binding DownloadUpdateCommand}" />
                     <MenuItem Header="Instalar y reiniciar" Command="{Binding InstallUpdateCommand}" />
                     <MenuItem Header="{Binding VersionLabel}" IsEnabled="False" />

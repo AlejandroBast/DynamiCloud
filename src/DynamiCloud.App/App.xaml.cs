@@ -6,6 +6,7 @@ using DynamiCloud.Application;
 using DynamiCloud.Application.Activities;
 using DynamiCloud.Application.Island;
 using DynamiCloud.Application.Modules;
+using DynamiCloud.Application.Updates;
 using DynamiCloud.App.Services;
 using DynamiCloud.Core.Modules;
 using DynamiCloud.Core.Settings;
@@ -91,6 +92,9 @@ public partial class App : System.Windows.Application
         // El reloj siempre se inicia: se muestra u oculta en caliente desde el menú.
         await _services.GetRequiredService<ModuleManager>().StartAllAsync(CancellationToken.None,
             id => id == ClockModule.ModuleId || settings.Modules.IsEnabled(id));
+
+        // Comprobación automática con retraso: nunca compite con el arranque.
+        _services.GetRequiredService<AutoUpdateScheduler>().Start();
     }
 
     /// <summary>Aplica las preferencias guardadas antes de mostrar la isla.</summary>

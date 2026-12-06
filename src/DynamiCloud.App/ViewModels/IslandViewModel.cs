@@ -52,6 +52,9 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _startWithWindows;
 
+    [ObservableProperty]
+    private bool _autoCheckUpdates;
+
     public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, TimerModule timer, ClockModule clock,
         UpdateCoordinator updates, IDialogService dialogs, ISettingsStore settings, AutoStart autoStart,
         ILogger<IslandViewModel> logger)
@@ -71,6 +74,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _updates.StateChanged += OnUpdateStateChanged;
         _doNotDisturb = settings.Current.Behavior.DoNotDisturb;
         _startWithWindows = settings.Current.Behavior.StartWithWindows;
+        _autoCheckUpdates = settings.Current.Updates.AutoCheck;
         Apply(state.Current);
     }
 
@@ -137,6 +141,14 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _stateManager.SetDoNotDisturb(DoNotDisturb);
         var value = DoNotDisturb;
         _settings.Update(s => s with { Behavior = s.Behavior with { DoNotDisturb = value } });
+    }
+
+    [RelayCommand]
+    private void ToggleAutoCheckUpdates()
+    {
+        AutoCheckUpdates = !AutoCheckUpdates;
+        var value = AutoCheckUpdates;
+        _settings.Update(s => s with { Updates = s.Updates with { AutoCheck = value } });
     }
 
     [RelayCommand]

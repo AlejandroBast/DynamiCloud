@@ -116,6 +116,9 @@ public sealed record UpdateSettings
     public string Channel { get; init; } = "stable";
     public bool AutoInstall { get; init; }
 
+    /// <summary>Última comprobación automática (UTC). Limita la frecuencia entre reinicios.</summary>
+    public DateTimeOffset? LastCheck { get; init; }
+
     public UpdateSettings Normalize() => this with
     {
         // Como mucho una comprobación al día por defecto; nunca más de una por hora.
