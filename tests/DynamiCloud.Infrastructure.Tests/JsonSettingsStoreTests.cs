@@ -43,6 +43,14 @@ public sealed class JsonSettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void Shortcuts_are_written_readable()
+    {
+        Open();
+        var text = File.ReadAllText(_paths.SettingsFile);
+        Assert.Contains("\"toggleExpand\": \"Ctrl+Alt+I\"", text);
+    }
+
+    [Fact]
     public void Update_persists_and_notifies()
     {
         var store = Open();

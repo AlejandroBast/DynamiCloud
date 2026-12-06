@@ -123,6 +123,23 @@ public class StateManagerTests
     }
 
     [Fact]
+    public void Toggle_user_hidden_keeps_other_reasons()
+    {
+        using var h = new CoreHarness();
+        h.Post(Persistent("media", EventPriorities.Media));
+        h.State.SetHidden(HideReason.Fullscreen, true);
+
+        Assert.True(h.State.ToggleUserHidden());
+        Assert.Equal(HideReason.Fullscreen | HideReason.User, h.State.HiddenBy);
+
+        Assert.False(h.State.ToggleUserHidden());
+        Assert.Equal(HideReason.Fullscreen, h.State.HiddenBy);
+
+        h.State.SetHidden(HideReason.Fullscreen, false);
+        Assert.Equal(IslandState.Active, h.State.Current.State);
+    }
+
+    [Fact]
     public void Alerts_show_over_fullscreen()
     {
         using var h = new CoreHarness();
