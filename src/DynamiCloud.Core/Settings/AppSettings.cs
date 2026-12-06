@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using DynamiCloud.Core.Input;
 
 namespace DynamiCloud.Core.Settings;
 
@@ -16,6 +17,7 @@ public sealed record AppSettings
     public BehaviorSettings Behavior { get; init; } = new();
     public ModuleSettings Modules { get; init; } = new();
     public UpdateSettings Updates { get; init; } = new();
+    public ShortcutSettings Shortcuts { get; init; } = new();
     public PrivacySettings Privacy { get; init; } = new();
 
     public static AppSettings Default { get; } = new();
@@ -32,6 +34,7 @@ public sealed record AppSettings
         Behavior = Behavior ?? new(),
         Modules = Modules ?? new(),
         Updates = (Updates ?? new()).Normalize(),
+        Shortcuts = (Shortcuts ?? new()).Normalize(),
         Privacy = Privacy ?? new(),
     };
 }
@@ -129,6 +132,40 @@ public sealed record UpdateSettings
         CheckIntervalHours = Math.Clamp(CheckIntervalHours, 1, 24 * 30),
         Channel = Channels.FirstOrDefault(c => string.Equals(c, Channel, StringComparison.OrdinalIgnoreCase)) ?? "stable",
     };
+}
+
+/// <summary>
+/// Atajos globales (RF-15). Un texto vacío desactiva ese atajo; uno no válido vuelve a su valor por defecto.
+/// </summary>
+public sealed record ShortcutSettings
+{
+    public const string DefaultToggleExpand = "Ctrl+Alt+I";
+    public const string DefaultToggleHidden = "Ctrl+Alt+H";
+    public const string DefaultDoNotDisturb = "Ctrl+Alt+D";
+
+    public bool Enabled { get; init; } = true;
+
+    /// <summary>Expandir o contraer la isla (o descartar el evento visible).</summary>
+    public string ToggleExpand { get; init; } = DefaultToggleExpand;
+
+    /// <summary>Ocultar o volver a mostrar la isla.</summary>
+    public string ToggleHidden { get; init; } = DefaultToggleHidden;
+
+    /// <summary>Activar o desactivar No molestar.</summary>
+    public string DoNotDisturb { get; init; } = DefaultDoNotDisturb;
+
+    public ShortcutSettings Normalize() => this with
+    {
+        ToggleExpand = Canonical(ToggleExpand, DefaultToggleExpand),
+        ToggleHidden = Canonical(ToggleHidden, DefaultToggleHidden),
+        DoNotDisturb = Canonical(DoNotDisturb, DefaultDoNotDisturb),
+    };
+
+    private static string Canonical(string? value, string fallback) =>
+        value is null ? fallback
+        : value.Trim().Length == 0 ? ""
+        : Hotkey.TryParse(value, out var hotkey) ? hotkey.ToString()
+        : fallback;
 }
 
 public sealed record PrivacySettings

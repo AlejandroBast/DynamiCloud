@@ -136,8 +136,26 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     private ActivityViewModel? Map(ActiveActivity? a) =>
         a is null ? null : new ActivityViewModel(a.Content, actionId => _bus.Publish(new ActivityActionInvoked(a.Key, actionId)));
 
+    /// <summary>
+    /// Acción principal (clic en la bandeja, atajo). Si el usuario ocultó la isla,
+    /// primero la vuelve a mostrar.
+    /// </summary>
     [RelayCommand]
-    private void Activate() => _stateManager.Activate();
+    private void Activate()
+    {
+        if (_stateManager.HiddenBy.HasFlag(HideReason.User))
+            _stateManager.SetHidden(false);
+        else
+            _stateManager.Activate();
+    }
+
+    /// <summary>Oculta la isla hasta que se vuelva a pedir (RF-15).</summary>
+    [RelayCommand]
+    private void ToggleHidden()
+    {
+        var hidden = _stateManager.ToggleUserHidden();
+        _logger.LogInformation("Isla {State} por el usuario", hidden ? "oculta" : "visible");
+    }
 
     [RelayCommand]
     private void ToggleDoNotDisturb()

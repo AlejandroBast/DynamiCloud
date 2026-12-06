@@ -68,6 +68,18 @@ public sealed class StateManager : IDisposable
     /// <summary>Ocultación pedida por el usuario.</summary>
     public void SetHidden(bool hidden) => SetHidden(HideReason.User, hidden);
 
+    /// <summary>Alterna la ocultación pedida por el usuario. Devuelve si queda oculta por él.</summary>
+    public bool ToggleUserHidden()
+    {
+        var hidden = false;
+        Update(() =>
+        {
+            _hidden ^= HideReason.User;
+            hidden = _hidden.HasFlag(HideReason.User);
+        });
+        return hidden;
+    }
+
     /// <summary>Activa o retira un motivo de ocultación; los demás se conservan.</summary>
     public void SetHidden(HideReason reason, bool hidden) =>
         Update(() => _hidden = hidden ? _hidden | reason : _hidden & ~reason);

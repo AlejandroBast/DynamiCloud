@@ -10,6 +10,7 @@ using DynamiCloud.Application.Modules;
 using DynamiCloud.Application.Updates;
 using DynamiCloud.App.Interop;
 using DynamiCloud.App.Services;
+using DynamiCloud.Core.Input;
 using DynamiCloud.Core.Island;
 using DynamiCloud.Core.Modules;
 using DynamiCloud.Core.Settings;
@@ -34,6 +35,7 @@ public partial class App : System.Windows.Application
     private TrayIcon? _tray;
     private ExitSignal? _exitSignal;
     private FullscreenWatcher? _fullscreen;
+    private GlobalHotkeys? _hotkeys;
     private EventHandler? _displayChanged;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -92,6 +94,7 @@ public partial class App : System.Windows.Application
         window.Show();
 
         StartFullscreenDetection(window, stateManager);
+        StartHotkeys(window);
 
         try
         {
@@ -150,6 +153,56 @@ public partial class App : System.Windows.Application
         }
     }
 
+    /// <summary>
+    /// Atajos globales (RF-15): expandir, ocultar y No molestar. Se vuelven a registrar
+    /// cuando cambian en las preferencias.
+    /// </summary>
+    private void StartHotkeys(MainWindow window)
+    {
+        var services = _services!;
+        var store = services.GetRequiredService<ISettingsStore>();
+        var viewModel = services.GetRequiredService<IslandViewModel>();
+        try
+        {
+            var hotkeys = new GlobalHotkeys(new WindowInteropHelper(window).Handle);
+            _hotkeys = hotkeys;
+            ShortcutSettings? applied = null;
+
+            void Apply()
+            {
+                var shortcuts = store.Current.Shortcuts;
+                if (shortcuts == applied)
+                    return;
+                applied = shortcuts;
+
+                var bindings = new List<(Hotkey, Action)>();
+                void Bind(string text, Action action)
+                {
+                    if (Hotkey.TryParse(text, out var hotkey))
+                        bindings.Add((hotkey, action));
+                }
+                if (shortcuts.Enabled)
+                {
+                    Bind(shortcuts.ToggleExpand, () => viewModel.ActivateCommand.Execute(null));
+                    Bind(shortcuts.ToggleHidden, () => viewModel.ToggleHiddenCommand.Execute(null));
+                    Bind(shortcuts.DoNotDisturb, () => viewModel.ToggleDoNotDisturbCommand.Execute(null));
+                }
+
+                var failed = hotkeys.Register(bindings);
+                foreach (var hotkey in failed)
+                    _logger!.LogWarning("Atajo {Hotkey} no disponible: lo usa otra aplicación", hotkey);
+                _logger!.LogInformation("Atajos globales registrados: {Count}", bindings.Count - failed.Count);
+            }
+
+            store.Changed += (_, _) => Dispatcher.BeginInvoke(Apply);
+            Apply();
+        }
+        catch (Exception ex)
+        {
+            _logger!.LogError(ex, "No se pudieron registrar los atajos globales");
+        }
+    }
+
     /// <summary>Aplica las preferencias guardadas antes de mostrar la isla.</summary>
     private AppSettings ApplyStartupSettings(StateManager stateManager)
     {
@@ -188,6 +241,7 @@ public partial class App : System.Windows.Application
         if (_displayChanged is not null)
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= _displayChanged;
         _fullscreen?.Dispose();
+        _hotkeys?.Dispose();
         if (_services is not null)
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));
