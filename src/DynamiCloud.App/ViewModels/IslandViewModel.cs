@@ -80,8 +80,26 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _startWithWindows = settings.Current.Behavior.StartWithWindows;
         _autoCheckUpdates = settings.Current.Updates.AutoCheck;
         _hideOnFullscreen = settings.Current.Behavior.HideOnFullscreen;
+        settings.Changed += OnSettingsChanged;
         Apply(state.Current);
     }
+
+    /// <summary>
+    /// Cambios hechos en el panel de configuración (o en cualquier otro sitio): se aplican
+    /// al momento y el menú refleja el valor nuevo.
+    /// </summary>
+    private void OnSettingsChanged(object? sender, AppSettings s) =>
+        _dispatcher.BeginInvoke(() =>
+        {
+            DoNotDisturb = s.Behavior.DoNotDisturb;
+            _stateManager.SetDoNotDisturb(s.Behavior.DoNotDisturb);
+            HideOnFullscreen = s.Behavior.HideOnFullscreen;
+            AutoCheckUpdates = s.Updates.AutoCheck;
+            StartWithWindows = s.Behavior.StartWithWindows;
+            if (_clock.IsEnabled != s.Modules.Clock)
+                _clock.SetEnabled(s.Modules.Clock);
+            IsClockEnabled = _clock.IsEnabled;
+        });
 
     private readonly ISettingsStore _settings;
     private readonly AutoStart _autoStart;
@@ -263,6 +281,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         _updates.StateChanged -= OnUpdateStateChanged;
+        _settings.Changed -= OnSettingsChanged;
         _subscription.Dispose();
     }
 }

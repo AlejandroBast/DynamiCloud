@@ -117,6 +117,7 @@
                     <MenuItem Header="Instalar y reiniciar" Command="{Binding InstallUpdateCommand}" />
                     <MenuItem Header="{Binding VersionLabel}" IsEnabled="False" />
                     <Separator />
+                    <MenuItem Header="Configuración…" Click="Settings_Click" />
                     <MenuItem Header="Salir" Click="Exit_Click" />
                 </ContextMenu>
             </Border.ContextMenu>

@@ -36,6 +36,10 @@ public partial class App : System.Windows.Application
     private ExitSignal? _exitSignal;
     private FullscreenWatcher? _fullscreen;
     private GlobalHotkeys? _hotkeys;
+    private bool _hotkeysPaused;
+    private ShortcutSettings? _appliedShortcuts;
+    private SettingsWindow? _settingsWindow;
+    private SettingsPanelContext? _settingsContext;
     private EventHandler? _displayChanged;
 
     protected override async void OnStartup(StartupEventArgs e)
@@ -60,6 +64,11 @@ public partial class App : System.Windows.Application
         services.AddSingleton(_ => new AutoStart());
         services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IslandViewModel>();
+        services.AddTransient(sp => new SettingsViewModel(
+            sp.GetRequiredService<ISettingsStore>(),
+            sp.GetRequiredService<AutoStart>(),
+            _settingsContext ?? throw new InvalidOperationException("Panel sin contexto"),
+            sp.GetRequiredService<ILogger<SettingsViewModel>>()));
         services.AddSingleton<MainWindow>();
 
         _services = services.BuildServiceProvider();
@@ -88,6 +97,7 @@ public partial class App : System.Windows.Application
         var stateManager = _services.GetRequiredService<StateManager>();
 
         var settings = ApplyStartupSettings(stateManager);
+        RegisterSettingsPanel(settings.Modules);
 
         var window = _services.GetRequiredService<MainWindow>();
         window.Closed += (_, _) => Shutdown();
@@ -155,52 +165,103 @@ public partial class App : System.Windows.Application
 
     /// <summary>
     /// Atajos globales (RF-15): expandir, ocultar y No molestar. Se vuelven a registrar
-    /// cuando cambian en las preferencias.
+    /// cuando cambian en las preferencias y se pausan mientras el panel captura una combinación.
     /// </summary>
     private void StartHotkeys(MainWindow window)
     {
-        var services = _services!;
-        var store = services.GetRequiredService<ISettingsStore>();
-        var viewModel = services.GetRequiredService<IslandViewModel>();
+        var store = _services!.GetRequiredService<ISettingsStore>();
         try
         {
-            var hotkeys = new GlobalHotkeys(new WindowInteropHelper(window).Handle);
-            _hotkeys = hotkeys;
-            ShortcutSettings? applied = null;
-
-            void Apply()
-            {
-                var shortcuts = store.Current.Shortcuts;
-                if (shortcuts == applied)
-                    return;
-                applied = shortcuts;
-
-                var bindings = new List<(Hotkey, Action)>();
-                void Bind(string text, Action action)
-                {
-                    if (Hotkey.TryParse(text, out var hotkey))
-                        bindings.Add((hotkey, action));
-                }
-                if (shortcuts.Enabled)
-                {
-                    Bind(shortcuts.ToggleExpand, () => viewModel.ActivateCommand.Execute(null));
-                    Bind(shortcuts.ToggleHidden, () => viewModel.ToggleHiddenCommand.Execute(null));
-                    Bind(shortcuts.DoNotDisturb, () => viewModel.ToggleDoNotDisturbCommand.Execute(null));
-                }
-
-                var failed = hotkeys.Register(bindings);
-                foreach (var hotkey in failed)
-                    _logger!.LogWarning("Atajo {Hotkey} no disponible: lo usa otra aplicación", hotkey);
-                _logger!.LogInformation("Atajos globales registrados: {Count}", bindings.Count - failed.Count);
-            }
-
-            store.Changed += (_, _) => Dispatcher.BeginInvoke(Apply);
-            Apply();
+            _hotkeys = new GlobalHotkeys(new WindowInteropHelper(window).Handle);
+            store.Changed += (_, _) => Dispatcher.BeginInvoke(() => ApplyHotkeys(force: false));
+            ApplyHotkeys(force: true);
         }
         catch (Exception ex)
         {
             _logger!.LogError(ex, "No se pudieron registrar los atajos globales");
         }
+    }
+
+    private void ApplyHotkeys(bool force)
+    {
+        if (_hotkeys is null || _hotkeysPaused)
+            return;
+        var services = _services!;
+        var shortcuts = services.GetRequiredService<ISettingsStore>().Current.Shortcuts;
+        if (!force && shortcuts == _appliedShortcuts)
+            return;
+        _appliedShortcuts = shortcuts;
+
+        var viewModel = services.GetRequiredService<IslandViewModel>();
+        var bindings = new List<(Hotkey, Action)>();
+        void Bind(string text, Action action)
+        {
+            if (Hotkey.TryParse(text, out var hotkey))
+                bindings.Add((hotkey, action));
+        }
+        if (shortcuts.Enabled)
+        {
+            Bind(shortcuts.ToggleExpand, () => viewModel.ActivateCommand.Execute(null));
+            Bind(shortcuts.ToggleHidden, () => viewModel.ToggleHiddenCommand.Execute(null));
+            Bind(shortcuts.DoNotDisturb, () => viewModel.ToggleDoNotDisturbCommand.Execute(null));
+        }
+
+        var failed = _hotkeys.Register(bindings);
+        foreach (var hotkey in failed)
+            _logger!.LogWarning("Atajo {Hotkey} no disponible: lo usa otra aplicación", hotkey);
+        _logger!.LogInformation("Atajos globales registrados: {Count}", bindings.Count - failed.Count);
+    }
+
+    private void PauseHotkeys(bool paused)
+    {
+        if (_hotkeysPaused == paused)
+            return;
+        _hotkeysPaused = paused;
+        if (paused)
+            _hotkeys?.UnregisterAll();
+        else
+            ApplyHotkeys(force: true);
+    }
+
+    /// <summary>Abre el panel de configuración (o lo trae al frente si ya está abierto).</summary>
+    public void OpenSettings()
+    {
+        if (_settingsWindow is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized)
+                open.WindowState = WindowState.Normal;
+            open.Activate();
+            return;
+        }
+
+        var viewModel = _services!.GetRequiredService<SettingsViewModel>();
+        viewModel.ShortcutCaptureChanged += PauseHotkeys;
+        var window = new SettingsWindow(viewModel);
+        window.Closed += (_, _) =>
+        {
+            viewModel.ShortcutCaptureChanged -= PauseHotkeys;
+            PauseHotkeys(false);
+            _settingsWindow = null;
+        };
+        _settingsWindow = window;
+        window.Show();
+        window.Activate();
+        _logger!.LogInformation("Panel de configuración abierto");
+    }
+
+    /// <summary>Datos del panel de configuración; los módulos son los que arrancan ahora.</summary>
+    private void RegisterSettingsPanel(ModuleSettings runningModules)
+    {
+        var services = _services!;
+        var paths = services.GetRequiredService<AppPaths>();
+        var updates = services.GetRequiredService<UpdateCoordinator>();
+        _settingsContext = new SettingsPanelContext(
+            updates.CurrentVersion,
+            paths.DataRoot,
+            runningModules,
+            Displays.GetAll,
+            () => updates.CheckAsync(),
+            folder => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $"\"{folder}\"")));
     }
 
     /// <summary>Aplica las preferencias guardadas antes de mostrar la isla.</summary>

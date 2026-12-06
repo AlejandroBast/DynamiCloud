@@ -112,6 +112,19 @@ public sealed record ModuleSettings
         "systemMonitor" => SystemMonitor,
         _ => true,
     };
+
+    /// <summary>Copia con el módulo indicado activado o desactivado. Un id desconocido no cambia nada.</summary>
+    public ModuleSettings With(string moduleId, bool enabled) => moduleId switch
+    {
+        "media" => this with { Media = enabled },
+        "volume" => this with { Volume = enabled },
+        "battery" => this with { Battery = enabled },
+        "clock" => this with { Clock = enabled },
+        "timer" => this with { Timer = enabled },
+        "notifications" => this with { Notifications = enabled },
+        "systemMonitor" => this with { SystemMonitor = enabled },
+        _ => this,
+    };
 }
 
 public sealed record UpdateSettings
