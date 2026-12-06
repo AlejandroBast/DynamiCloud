@@ -1,5 +1,6 @@
 ﻿using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -7,6 +8,7 @@ using System.Windows.Media.Animation;
 using DynamiCloud.App.Interop;
 using DynamiCloud.App.ViewModels;
 using DynamiCloud.Core.Island;
+using DynamiCloud.Core.Settings;
 using Microsoft.Win32;
 
 namespace DynamiCloud.App;
@@ -21,16 +23,24 @@ public partial class MainWindow : Window
     private static readonly TimeSpan ContentFadeOut = TimeSpan.FromMilliseconds(110);
     private static readonly TimeSpan ContentFadeIn = TimeSpan.FromMilliseconds(200);
     private const double HoverScale = 1.04;
+    private const double SideMargin = 12;
+    // Alto de la ventana sin el margen superior: cabe la isla expandida (160) con holgura.
+    private const double BaseHeight = 182;
 
     private readonly IslandViewModel _viewModel;
+    private readonly ISettingsStore _settings;
+    private AppSettings _applied;
     private readonly Dictionary<IslandState, FrameworkElement> _panels;
     private IslandState _shown = IslandState.Idle;
 
-    public MainWindow(IslandViewModel viewModel)
+    public MainWindow(IslandViewModel viewModel, ISettingsStore settings)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _settings = settings;
+        _applied = settings.Current;
         DataContext = viewModel;
+        ApplySettings(_applied);
 
         _panels = new()
         {
@@ -46,21 +56,56 @@ public partial class MainWindow : Window
         SourceInitialized += (_, _) => ApplyNoActivateStyle();
         Loaded += (_, _) =>
         {
-            PositionAtTopCenter();
+            PositionWindow();
             ShowState(viewModel.State);
         };
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
+        settings.Changed += OnSettingsChanged;
         Closed += (_, _) =>
         {
+            settings.Changed -= OnSettingsChanged;
             viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
         };
     }
 
-    /// <summary>Movimiento reducido si Windows tiene desactivadas las animaciones.</summary>
-    private static bool ReducedMotion => !SystemParameters.ClientAreaAnimation;
+    /// <summary>Sin animaciones si Windows las tiene desactivadas o el usuario lo ha elegido.</summary>
+    private bool ReducedMotion =>
+        !SystemParameters.ClientAreaAnimation || !_applied.Animations.Enabled || _applied.Animations.ReducedMotion;
+
+    // ---------------------------------------------------------------- Configuración
+
+    private void OnSettingsChanged(object? sender, AppSettings settings) =>
+        Dispatcher.BeginInvoke(() =>
+        {
+            _applied = settings;
+            ApplySettings(settings);
+            PositionWindow();
+        });
+
+    /// <summary>Apariencia y comportamiento de la ventana (SPECIFICATION.md §11).</summary>
+    private void ApplySettings(AppSettings settings)
+    {
+        var appearance = settings.Appearance;
+        Topmost = settings.Behavior.AlwaysOnTop;
+        Opacity = appearance.Opacity;
+        if (ColorConverter.ConvertFromString(appearance.Background) is Color color)
+        {
+            var brush = new SolidColorBrush(color);
+            brush.Freeze();
+            Island.Background = brush;
+        }
+        Island.Margin = new Thickness(0, appearance.TopMargin, 0, 0);
+        Height = BaseHeight + appearance.TopMargin;
+        Island.HorizontalAlignment = appearance.Position switch
+        {
+            "TopLeft" => HorizontalAlignment.Left,
+            "TopRight" => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Center,
+        };
+    }
 
     // ---------------------------------------------------------------- Ventana
 
@@ -73,21 +118,35 @@ public partial class MainWindow : Window
             exStyle | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
     }
 
-    /// <summary>Ancla la ventana arriba al centro del área de trabajo del monitor principal.</summary>
-    private void PositionAtTopCenter()
+    /// <summary>Ancla la ventana arriba (centro, izquierda o derecha) del área de trabajo del monitor principal.</summary>
+    private void PositionWindow()
     {
         var area = SystemParameters.WorkArea;
-        Left = area.Left + (area.Width - Width) / 2;
+        Left = _applied.Appearance.Position switch
+        {
+            "TopLeft" => area.Left + SideMargin,
+            "TopRight" => area.Right - Width - SideMargin,
+            _ => area.Left + (area.Width - Width) / 2,
+        };
         Top = area.Top;
     }
 
+    /// <summary>Abre el menú de la isla junto al cursor (desde la bandeja del sistema).</summary>
+    public void ShowMenuAtCursor()
+    {
+        var menu = Island.ContextMenu;
+        menu.PlacementTarget = Island;
+        menu.Placement = PlacementMode.MousePoint;
+        menu.IsOpen = true;
+    }
+
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
-        Dispatcher.BeginInvoke(PositionAtTopCenter);
+        Dispatcher.BeginInvoke(PositionWindow);
 
     private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SystemParameters.WorkArea))
-            Dispatcher.BeginInvoke(PositionAtTopCenter);
+            Dispatcher.BeginInvoke(PositionWindow);
     }
 
     // ---------------------------------------------------------------- Animación de estados

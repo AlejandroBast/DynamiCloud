@@ -21,10 +21,19 @@ public sealed class ModuleManager(IEnumerable<IDynamiCloudModule> modules, ILogg
             return _states.GetValueOrDefault(moduleId, ModuleState.Created);
     }
 
-    public async Task StartAllAsync(CancellationToken ct)
+    /// <param name="isEnabled">Preferencias del usuario (RF-14): los módulos desactivados no se inician.</param>
+    public async Task StartAllAsync(CancellationToken ct, Func<string, bool>? isEnabled = null)
     {
         foreach (var module in _modules)
+        {
+            if (isEnabled is not null && !isEnabled(module.Id))
+            {
+                SetState(module.Id, ModuleState.Disabled);
+                logger.LogInformation("Módulo {Module} desactivado en la configuración", module.Id);
+                continue;
+            }
             await StartAsync(module, ct).ConfigureAwait(false);
+        }
     }
 
     public async Task StopAllAsync(CancellationToken ct)

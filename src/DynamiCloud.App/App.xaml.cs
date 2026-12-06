@@ -6,9 +6,13 @@ using DynamiCloud.Application;
 using DynamiCloud.Application.Activities;
 using DynamiCloud.Application.Island;
 using DynamiCloud.Application.Modules;
+using DynamiCloud.App.Services;
 using DynamiCloud.Core.Modules;
+using DynamiCloud.Core.Settings;
 using DynamiCloud.Infrastructure;
 using DynamiCloud.Infrastructure.Logging;
+using DynamiCloud.Infrastructure.Startup;
+using DynamiCloud.Modules.Timer;
 using DynamiCloud.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -23,6 +27,7 @@ public partial class App : System.Windows.Application
 {
     private ServiceProvider? _services;
     private ILogger<App>? _logger;
+    private TrayIcon? _tray;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -43,7 +48,8 @@ public partial class App : System.Windows.Application
         services.AddSingleton<DemoModule>();
         services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<DemoModule>());
 
-        services.AddSingleton<Services.IDialogService, Services.DialogService>();
+        services.AddSingleton(_ => new AutoStart());
+        services.AddSingleton<IDialogService, DialogService>();
         services.AddSingleton<IslandViewModel>();
         services.AddSingleton<MainWindow>();
 
@@ -63,13 +69,52 @@ public partial class App : System.Windows.Application
 
         // Suscribir los gestores al bus antes de que los módulos publiquen.
         _services.GetRequiredService<ActivityManager>();
-        _services.GetRequiredService<StateManager>();
+        var stateManager = _services.GetRequiredService<StateManager>();
+
+        var settings = ApplyStartupSettings(stateManager);
 
         var window = _services.GetRequiredService<MainWindow>();
         window.Closed += (_, _) => Shutdown();
         window.Show();
 
-        await _services.GetRequiredService<ModuleManager>().StartAllAsync(CancellationToken.None);
+        try
+        {
+            var viewModel = _services.GetRequiredService<IslandViewModel>();
+            _tray = new TrayIcon(() => viewModel.ActivateCommand.Execute(null), window.ShowMenuAtCursor);
+        }
+        catch (Exception ex)
+        {
+            // Sin bandeja la isla sigue siendo utilizable desde su propio menú.
+            _logger.LogError(ex, "No se pudo crear el icono de la bandeja");
+        }
+
+        // El reloj siempre se inicia: se muestra u oculta en caliente desde el menú.
+        await _services.GetRequiredService<ModuleManager>().StartAllAsync(CancellationToken.None,
+            id => id == ClockModule.ModuleId || settings.Modules.IsEnabled(id));
+    }
+
+    /// <summary>Aplica las preferencias guardadas antes de mostrar la isla.</summary>
+    private AppSettings ApplyStartupSettings(StateManager stateManager)
+    {
+        var services = _services!;
+        var store = services.GetRequiredService<ISettingsStore>();
+
+        // El registro de Windows manda sobre el inicio automático: el usuario puede
+        // quitarlo desde fuera (p. ej. con otra herramienta) y la preferencia lo refleja.
+        try
+        {
+            var registered = services.GetRequiredService<AutoStart>().IsEnabled;
+            store.Update(s => s with { Behavior = s.Behavior with { StartWithWindows = registered } });
+        }
+        catch (Exception ex)
+        {
+            _logger!.LogWarning(ex, "No se pudo leer el inicio automático");
+        }
+
+        var settings = store.Current;
+        stateManager.SetDoNotDisturb(settings.Behavior.DoNotDisturb);
+        services.GetRequiredService<ClockModule>().SetEnabled(settings.Modules.Clock);
+        return settings;
 
     }
 
@@ -81,6 +126,7 @@ public partial class App : System.Windows.Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _tray?.Dispose();
         if (_services is not null)
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));

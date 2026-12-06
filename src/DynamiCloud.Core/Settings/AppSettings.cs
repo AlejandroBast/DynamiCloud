@@ -1,0 +1,130 @@
+using System.Text.RegularExpressions;
+
+namespace DynamiCloud.Core.Settings;
+
+/// <summary>
+/// Preferencias persistentes (SPECIFICATION.md §11). Inmutables: se cambian con <c>with</c>
+/// y se guardan completas. <see cref="Normalize"/> corrige valores fuera de rango.
+/// </summary>
+public sealed record AppSettings
+{
+    public const int CurrentSchemaVersion = 1;
+
+    public int SchemaVersion { get; init; } = CurrentSchemaVersion;
+    public AppearanceSettings Appearance { get; init; } = new();
+    public AnimationSettings Animations { get; init; } = new();
+    public BehaviorSettings Behavior { get; init; } = new();
+    public ModuleSettings Modules { get; init; } = new();
+    public UpdateSettings Updates { get; init; } = new();
+    public PrivacySettings Privacy { get; init; } = new();
+
+    public static AppSettings Default { get; } = new();
+
+    /// <summary>
+    /// Devuelve una copia válida: secciones ausentes con sus valores por defecto,
+    /// números acotados y textos desconocidos sustituidos.
+    /// </summary>
+    public AppSettings Normalize() => this with
+    {
+        SchemaVersion = CurrentSchemaVersion,
+        Appearance = (Appearance ?? new()).Normalize(),
+        Animations = Animations ?? new(),
+        Behavior = Behavior ?? new(),
+        Modules = Modules ?? new(),
+        Updates = (Updates ?? new()).Normalize(),
+        Privacy = Privacy ?? new(),
+    };
+}
+
+public sealed partial record AppearanceSettings
+{
+    public static readonly string[] Positions = ["TopCenter", "TopLeft", "TopRight"];
+
+    public string Background { get; init; } = "#000000";
+    public double Opacity { get; init; } = 1.0;
+    public string Position { get; init; } = "TopCenter";
+    public double TopMargin { get; init; } = 8;
+    public double IdleWidth { get; init; } = 130;
+    public double IdleHeight { get; init; } = 30;
+
+    public AppearanceSettings Normalize()
+    {
+        var d = new AppearanceSettings();
+        return this with
+        {
+            Background = Background is not null && HexColor().IsMatch(Background) ? Background.ToUpperInvariant() : d.Background,
+            // Una isla casi transparente no se ve ni se puede pulsar: mínimo 0,3.
+            Opacity = Clamp(Opacity, 0.3, 1.0, d.Opacity),
+            Position = Positions.FirstOrDefault(p => string.Equals(p, Position, StringComparison.OrdinalIgnoreCase)) ?? d.Position,
+            TopMargin = Clamp(TopMargin, 0, 200, d.TopMargin),
+            IdleWidth = Clamp(IdleWidth, 80, 300, d.IdleWidth),
+            IdleHeight = Clamp(IdleHeight, 20, 60, d.IdleHeight),
+        };
+    }
+
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
+    private static partial Regex HexColor();
+
+    internal static double Clamp(double value, double min, double max, double fallback) =>
+        double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
+}
+
+public sealed record AnimationSettings
+{
+    public bool Enabled { get; init; } = true;
+    public bool ReducedMotion { get; init; }
+}
+
+public sealed record BehaviorSettings
+{
+    public bool StartWithWindows { get; init; }
+    public bool AlwaysOnTop { get; init; } = true;
+    public bool HideOnFullscreen { get; init; } = true;
+    public bool DoNotDisturb { get; init; }
+}
+
+public sealed record ModuleSettings
+{
+    public bool Media { get; init; } = true;
+    public bool Volume { get; init; } = true;
+    public bool Battery { get; init; } = true;
+    public bool Clock { get; init; }
+    public bool Timer { get; init; } = true;
+    public bool Notifications { get; init; }
+    public bool SystemMonitor { get; init; }
+
+    /// <summary>Si el módulo con ese id está activado. Los ids sin preferencia se consideran activos.</summary>
+    public bool IsEnabled(string moduleId) => moduleId switch
+    {
+        "media" => Media,
+        "volume" => Volume,
+        "battery" => Battery,
+        "clock" => Clock,
+        "timer" => Timer,
+        "notifications" => Notifications,
+        "systemMonitor" => SystemMonitor,
+        _ => true,
+    };
+}
+
+public sealed record UpdateSettings
+{
+    public static readonly string[] Channels = ["stable", "beta"];
+
+    public bool AutoCheck { get; init; } = true;
+    public int CheckIntervalHours { get; init; } = 24;
+    public string Channel { get; init; } = "stable";
+    public bool AutoInstall { get; init; }
+
+    public UpdateSettings Normalize() => this with
+    {
+        // Como mucho una comprobación al día por defecto; nunca más de una por hora.
+        CheckIntervalHours = Math.Clamp(CheckIntervalHours, 1, 24 * 30),
+        Channel = Channels.FirstOrDefault(c => string.Equals(c, Channel, StringComparison.OrdinalIgnoreCase)) ?? "stable",
+    };
+}
+
+public sealed record PrivacySettings
+{
+    public bool Telemetry { get; init; }
+}

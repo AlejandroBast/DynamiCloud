@@ -39,6 +39,12 @@ Medido en el prototipo: Setup ≈ 72 MB, paquete completo ≈ 65 MB, delta 0.0.2
   contextual. Instalar pide confirmación porque cierra y reabre la app. No hay
   comprobación automática todavía (v0.1.0: al iniciar con retraso, máx. 1 vez/24 h).
 - **Sin degradar.** Si el origen ofrece una versión anterior, se trata como "actualizado".
+- **Inicio con Windows.** Opcional y desactivado por defecto. Se registra en
+  `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` apuntando al lanzador estable
+  de Velopack (`%LOCALAPPDATA%\DynamiCloud\DynamiCloud.exe`, no a `current\`). El gancho
+  `OnBeforeUninstallFastCallback` borra esa entrada al desinstalar.
+- **Icono.** `assets/branding/dynamicloud.ico` (16–256 px) se genera desde las formas de
+  `icon.svg` con `assets/branding/build-icon.ps1`; lo usan el ejecutable, la bandeja y `vpk --icon`.
 - **Aplicación.** Velopack sustituye los binarios con su proceso auxiliar al cerrar la
   app; el módulo nunca sobrescribe archivos en uso.
 

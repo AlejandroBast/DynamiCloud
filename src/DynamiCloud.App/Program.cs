@@ -1,4 +1,5 @@
 using DynamiCloud.Infrastructure;
+using DynamiCloud.Infrastructure.Startup;
 using Velopack;
 
 namespace DynamiCloud.App;
@@ -14,6 +15,8 @@ public static class Program
     {
         VelopackApp.Build()
             .SetArgs(args)
+            // Al desinstalar no debe quedar la entrada de inicio con Windows (SPECIFICATION.md §9).
+            .OnBeforeUninstallFastCallback(_ => RemoveAutoStart())
             .Run();
 
         using var instance = SingleInstance.Acquire();
@@ -23,5 +26,17 @@ public static class Program
         var app = new App();
         app.InitializeComponent();
         return app.Run();
+    }
+
+    private static void RemoveAutoStart()
+    {
+        try
+        {
+            AutoStart.Remove();
+        }
+        catch
+        {
+            // Los ganchos de Velopack tienen poco tiempo y no deben fallar la desinstalación.
+        }
     }
 }

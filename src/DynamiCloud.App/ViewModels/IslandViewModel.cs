@@ -8,7 +8,10 @@ using DynamiCloud.Application.Updates;
 using DynamiCloud.Core.Activities;
 using DynamiCloud.Core.Events;
 using DynamiCloud.Core.Island;
+using DynamiCloud.Core.Settings;
+using DynamiCloud.Infrastructure.Startup;
 using DynamiCloud.Modules.Timer;
+using Microsoft.Extensions.Logging;
 
 namespace DynamiCloud.App.ViewModels;
 
@@ -46,9 +49,16 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isStopwatchActive;
 
+    [ObservableProperty]
+    private bool _startWithWindows;
+
     public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, TimerModule timer, ClockModule clock,
-        UpdateCoordinator updates, IDialogService dialogs)
+        UpdateCoordinator updates, IDialogService dialogs, ISettingsStore settings, AutoStart autoStart,
+        ILogger<IslandViewModel> logger)
     {
+        _settings = settings;
+        _autoStart = autoStart;
+        _logger = logger;
         _bus = bus;
         _stateManager = state;
         _demo = demo;
@@ -59,8 +69,14 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _dispatcher = Dispatcher.CurrentDispatcher;
         _subscription = bus.Subscribe<IslandPresentationChanged>(p => _dispatcher.BeginInvoke(() => Apply(p)));
         _updates.StateChanged += OnUpdateStateChanged;
+        _doNotDisturb = settings.Current.Behavior.DoNotDisturb;
+        _startWithWindows = settings.Current.Behavior.StartWithWindows;
         Apply(state.Current);
     }
+
+    private readonly ISettingsStore _settings;
+    private readonly AutoStart _autoStart;
+    private readonly ILogger<IslandViewModel> _logger;
 
     private readonly IEventBus _bus;
     private readonly TimerModule _timer;
@@ -119,6 +135,25 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     {
         DoNotDisturb = !DoNotDisturb;
         _stateManager.SetDoNotDisturb(DoNotDisturb);
+        var value = DoNotDisturb;
+        _settings.Update(s => s with { Behavior = s.Behavior with { DoNotDisturb = value } });
+    }
+
+    [RelayCommand]
+    private void ToggleStartWithWindows()
+    {
+        var enable = !_autoStart.IsEnabled;
+        try
+        {
+            _autoStart.SetEnabled(enable);
+            _settings.Update(s => s with { Behavior = s.Behavior with { StartWithWindows = enable } });
+            _logger.LogInformation("Inicio con Windows {State}", enable ? "activado" : "desactivado");
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
+        {
+            _logger.LogError(ex, "No se pudo cambiar el inicio con Windows");
+        }
+        StartWithWindows = _autoStart.IsEnabled;
     }
 
     [RelayCommand]
@@ -147,6 +182,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     {
         IsStopwatchActive = _timer.IsStopwatchActive;
         IsClockEnabled = _clock.IsEnabled;
+        StartWithWindows = _autoStart.IsEnabled;
     }
 
     [RelayCommand]
@@ -154,6 +190,9 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     {
         _clock.SetEnabled(!_clock.IsEnabled);
         IsClockEnabled = _clock.IsEnabled;
+        var value = IsClockEnabled;
+        _settings.Update(s => s with { Modules = s.Modules with { Clock = value } });
+        StartWithWindows = _autoStart.IsEnabled;
     }
 
     [RelayCommand]

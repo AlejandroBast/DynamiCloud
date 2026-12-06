@@ -37,6 +37,21 @@ public class ModuleManagerTests
     }
 
     [Fact]
+    public async Task Disabled_modules_are_not_started_nor_stopped()
+    {
+        var off = new FakeModule("off");
+        var on = new FakeModule("on");
+        var manager = new ModuleManager([off, on], NullLogger<ModuleManager>.Instance);
+
+        await manager.StartAllAsync(CancellationToken.None, id => id != "off");
+        await manager.StopAllAsync(CancellationToken.None);
+
+        Assert.Empty(off.Calls);
+        Assert.Equal(ModuleState.Disabled, manager.GetState("off"));
+        Assert.Equal(["init", "start", "stop"], on.Calls);
+    }
+
+    [Fact]
     public async Task Stop_only_affects_running_modules()
     {
         var bad = new FakeModule("bad", failOnStart: true);
