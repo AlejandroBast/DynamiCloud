@@ -43,6 +43,10 @@ try {
         -o $publishDir
     if ($LASTEXITCODE) { throw "dotnet publish falló" }
 
+    # Notas de la versión (docs/releases/<versión>.md), si existen.
+    $notesFile = Join-Path $root "docs/releases/$Version.md"
+    $releaseNotes = if (Test-Path $notesFile) { @('--releaseNotes', $notesFile) } else { @() }
+
     Write-Host "==> Empaquetando con Velopack"
     & $dotnet vpk pack `
         --packId DynamiCloud `
@@ -53,6 +57,7 @@ try {
         --packAuthors AlejandroBast `
         --icon (Join-Path $root "assets\branding\dynamicloud.ico") `
         --shortcuts StartMenuRoot `
+        @releaseNotes `
         --runtime $Runtime `
         --outputDir $OutputDir
     if ($LASTEXITCODE) { throw "vpk pack falló" }
