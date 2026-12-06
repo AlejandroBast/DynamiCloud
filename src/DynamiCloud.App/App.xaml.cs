@@ -9,6 +9,7 @@ using DynamiCloud.Application.Modules;
 using DynamiCloud.Core.Modules;
 using DynamiCloud.Infrastructure;
 using DynamiCloud.Infrastructure.Logging;
+using DynamiCloud.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -37,7 +38,8 @@ public partial class App : System.Windows.Application
         services.AddDynamiCloudCore();
         services.AddDynamiCloudInfrastructure(paths);
 
-        // Módulos. En v0.0.2 solo existe el módulo de demostración.
+        // Módulos de sistema (multimedia) y módulo de demostración para estados aún sin módulo real.
+        services.AddDynamiCloudModules();
         services.AddSingleton<DemoModule>();
         services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<DemoModule>());
 

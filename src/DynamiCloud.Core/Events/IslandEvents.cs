@@ -9,6 +9,9 @@ public sealed record ActivityPosted(Activity Activity);
 /// <summary>Un módulo (o el usuario) retira una actividad.</summary>
 public sealed record ActivityCleared(string Key);
 
+/// <summary>El usuario ha pulsado una acción de una actividad.</summary>
+public sealed record ActivityActionInvoked(string Key, string ActionId);
+
 /// <summary>El conjunto de actividades vigentes ha cambiado.</summary>
 public sealed record ActivitiesChanged(IReadOnlyList<ActiveActivity> Active);
 

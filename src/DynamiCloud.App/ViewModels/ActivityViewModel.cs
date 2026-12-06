@@ -1,4 +1,6 @@
+using System.Windows.Input;
 using System.Windows.Media;
+using CommunityToolkit.Mvvm.Input;
 using DynamiCloud.Core.Activities;
 
 namespace DynamiCloud.App.ViewModels;
@@ -6,7 +8,7 @@ namespace DynamiCloud.App.ViewModels;
 /// <summary>Datos de una actividad listos para enlazar en la vista.</summary>
 public sealed class ActivityViewModel
 {
-    public ActivityViewModel(ActivityContent content)
+    public ActivityViewModel(ActivityContent content, Action<string>? invokeAction = null)
     {
         Title = content.Title;
         Subtitle = content.Subtitle;
@@ -15,6 +17,9 @@ public sealed class ActivityViewModel
         Progress = Math.Clamp(content.Progress ?? 0, 0, 1);
         HasProgress = content.Progress is not null;
         AccentBrush = ResolveAccent(content.Accent);
+        Actions = content.Actions?.Items
+            .Select(a => new ActionViewModel(a, invokeAction))
+            .ToArray() ?? [];
     }
 
     public string Title { get; }
@@ -30,6 +35,10 @@ public sealed class ActivityViewModel
 
     public Brush AccentBrush { get; }
 
+    public IReadOnlyList<ActionViewModel> Actions { get; }
+
+    public bool HasActions => Actions.Count > 0;
+
     private static Brush ResolveAccent(ActivityAccent accent)
     {
         var key = accent switch
@@ -42,4 +51,13 @@ public sealed class ActivityViewModel
         };
         return System.Windows.Application.Current?.TryFindResource(key) as Brush ?? Brushes.White;
     }
+}
+
+/// <summary>Botón de acción de una actividad (anterior, reproducir, siguiente…).</summary>
+public sealed class ActionViewModel(ActivityAction action, Action<string>? invoke)
+{
+    public string Glyph { get; } = action.Glyph;
+    public string Label { get; } = action.Label;
+    public double Size { get; } = action.IsPrimary ? 22 : 16;
+    public ICommand Command { get; } = new RelayCommand(() => invoke?.Invoke(action.Id));
 }
