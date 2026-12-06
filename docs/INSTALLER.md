@@ -85,3 +85,19 @@ En una VM o cuenta de pruebas, no en el equipo de desarrollo principal:
 6. Comprobar que `%LOCALAPPDATA%\DynamiCloudData\logs` sigue intacto.
 7. Alterar un byte de un `.nupkg` y repetir: la descarga debe fallar y conservar la versión.
 8. Desinstalar desde Configuración de Windows > Aplicaciones: desaparecen binarios y accesos.
+
+## Integración continua y publicación
+
+- **CI** (`.github/workflows/ci.yml`): en cada push a `main`, `develop`, `feature/**`,
+  `release/**` y `hotfix/**`, y en cada pull request a `main`/`develop`. Windows, SDK fijado
+  por `global.json`, compilación Release con advertencias como errores y todas las pruebas
+  (resultados `.trx` como artefacto).
+- **Publicación** (`.github/workflows/release.yml`): al subir una etiqueta `vX.Y.Z`
+  (o `vX.Y.Z-beta.N`, que se marca como versión previa). Prueba, descarga la versión anterior
+  para generar paquetes delta, ejecuta `installer/pack.ps1` y crea un **borrador** de GitHub
+  Release con `vpk upload github`. Los usuarios no reciben nada hasta que el mantenedor revisa
+  el borrador y lo publica a mano.
+
+  ```powershell
+  git checkout main; git merge --no-ff release/0.1.0; git tag v0.1.0; git push origin main v0.1.0
+  ```
