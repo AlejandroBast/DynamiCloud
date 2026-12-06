@@ -5,7 +5,7 @@
   <p>Una experiencia dinámica, minimalista y de código abierto para Windows.</p>
   <p>
     <img src="https://img.shields.io/badge/Status-In%20Development-000000?style=flat-square" alt="En desarrollo" />
-    <img src="https://img.shields.io/badge/Version-v0.1.0-000000?style=flat-square" alt="Versión v0.1.0" />
+    <img src="https://img.shields.io/badge/Version-v0.2.0-000000?style=flat-square" alt="Versión v0.2.0" />
     <img src="https://img.shields.io/badge/Platform-Windows-000000?style=flat-square" alt="Windows" />
     <img src="https://img.shields.io/badge/.NET-10-000000?style=flat-square" alt=".NET 10" />
     <img src="https://img.shields.io/badge/UI-WPF-000000?style=flat-square" alt="WPF" />
@@ -23,7 +23,7 @@ Una pequeña isla flotante, ubicada inicialmente en la parte superior de la pant
 
 El proyecto no busca replicar una interfaz móvil de forma literal, sino desarrollar una experiencia propia para el escritorio: rápida, modular, personalizable y privada.
 
-> **Estado del proyecto:** v0.1.0, primera versión instalable. Las funciones marcadas para versiones posteriores siguen siendo objetivos propuestos. Novedades y limitaciones en [docs/releases/0.1.0.md](docs/releases/0.1.0.md).
+> **Estado del proyecto:** v0.2.0, con panel de configuración, varios monitores, atajos globales, ocultación en pantalla completa y selección de sesiones multimedia. Las funciones marcadas para versiones posteriores siguen siendo objetivos propuestos. Novedades y limitaciones en [docs/releases/0.2.0.md](docs/releases/0.2.0.md) (versión anterior: [0.1.0](docs/releases/0.1.0.md)).
 
 ## Características
 
@@ -36,6 +36,7 @@ El proyecto no busca replicar una interfaz móvil de forma literal, sino desarro
 | Clock & Timer | Reloj, cronómetro y temporizadores | v0.1.0 |
 | Updates | Comprobación, descarga, verificación e instalación de actualizaciones | v0.1.0 |
 | Settings | Preferencias locales, bandeja e inicio automático opcional | v0.1.0 |
+| Settings Panel | Ventana de configuración con cambios al momento | v0.2.0 |
 | Displays & Shortcuts | Múltiples monitores, atajos y pantalla completa | v0.2.0 |
 | Notifications | Notificaciones compatibles de Windows | v0.3.0 |
 | System Monitor | CPU, GPU, RAM, VRAM, disco, red y sensores disponibles | v0.3.0 |
@@ -129,7 +130,7 @@ La **v0.1.0 es la primera versión instalable** de DynamiCloud. El instalador in
 
 1. Descargar `DynamiCloud-win-Setup.exe` desde [GitHub Releases](https://github.com/AlejandroBast/DynamiCloud/releases).
 2. Ejecutarlo. El instalador aún **no está firmado**: si SmartScreen avisa, comprobar que el archivo procede de la página oficial de Releases.
-3. Abrir DynamiCloud desde el menú Inicio. La isla aparece arriba al centro; clic derecho en ella o en el icono de la bandeja para ver el menú.
+3. Abrir DynamiCloud desde el menú Inicio. La isla aparece arriba al centro; clic derecho en ella o en el icono de la bandeja para ver el menú, y "Configuración…" para el panel de preferencias.
 4. Las actualizaciones se buscan solas como mucho una vez al día y solo se instalan tras confirmarlo.
 
 Para desinstalar: Configuración de Windows > Aplicaciones > DynamiCloud. Las preferencias se conservan en `%LOCALAPPDATA%\DynamiCloudData`.
@@ -154,7 +155,7 @@ dotnet test -c Release
 dotnet run --project src/DynamiCloud.App
 ```
 
-Para generar el instalador: `./installer/pack.ps1 -Version 0.1.0` (detalles en [docs/INSTALLER.md](docs/INSTALLER.md)). La compilación de desarrollo no sustituye las pruebas del instalador oficial.
+Para generar el instalador: `./installer/pack.ps1 -Version 0.2.0` (detalles en [docs/INSTALLER.md](docs/INSTALLER.md)). La compilación de desarrollo no sustituye las pruebas del instalador oficial.
 
 ## Actualizaciones integradas
 
@@ -282,8 +283,8 @@ DynamiCloud priorizará suscripciones a eventos, cancelación de tareas, cachés
 | --- | --- |
 | v0.0.1 | Prototipo de interfaz, negro absoluto, estados, DPI y animaciones |
 | v0.0.2 | Núcleo modular y prototipo de instalador y actualizador |
-| **v0.1.0** | **MVP, primera release instalable, multimedia universal y actualizaciones integradas** |
-| v0.2.0 | Personalización avanzada, monitores, pantalla completa, atajos y sesiones |
+| v0.1.0 | MVP, primera release instalable, multimedia universal y actualizaciones integradas |
+| **v0.2.0** | **Personalización avanzada, monitores, pantalla completa, atajos y sesiones** |
 | v0.3.0 | Notificaciones, hardware, red, dispositivos, estado dividido y volumen por aplicación |
 | v0.4.0 | DynamiCloud Connect, descargas y calendario opcional |
 | v0.5.0 | SDK y proveedores externos |
