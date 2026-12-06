@@ -73,7 +73,39 @@ por pruebas del `UpdateCoordinator` con un servicio simulado). No se promete rol
 automático tras aplicar una versión defectuosa: la recuperación documentada es
 reinstalar con el último `Setup.exe` oficial.
 
-## Prueba manual de extremo a extremo (pendiente)
+## Prueba de extremo a extremo — 2026-12-06 (equipo de desarrollo, Windows 11)
+
+Versiones de prueba 0.0.90 → 0.0.91 → 0.0.92 → 0.0.93 empaquetadas en un mismo origen local
+(`DYNAMICLOUD_UPDATE_SOURCE`), datos en una carpeta temporal (`DYNAMICLOUD_DATA`). El menú
+se pulsó con UI Automation. Nota: lanzado desde un proceso empaquetado (MSIX), Windows
+virtualizó `%LOCALAPPDATA%` y el registro; el resultado en una sesión normal puede diferir.
+
+| Paso | Resultado |
+|---|---|
+| Instalación silenciosa (`Setup.exe --silent`), sin administrador | OK en 3 s: `current\`, `Update.exe`, entrada en Aplicaciones (0.0.90), accesos Inicio y **escritorio** |
+| Primer arranque | OK. No abre la app tras `--silent` (se lanzó a mano). No toca `%LOCALAPPDATA%\DynamiCloudData` |
+| Instancia única | OK: el segundo lanzamiento termina con código 0 |
+| Comprobación automática | OK: programada a +2 min en la versión instalada |
+| Buscar → Descargar | OK: detecta 0.0.91, descarga el **delta de 179 KB**, reconstruye y verifica; isla "Actualización lista" |
+| Instalar y reiniciar → Sí | OK: reabre en 0.0.91 en ~4 s; Aplicaciones muestra 0.0.91 |
+| Instalar y reiniciar → No (`IDNO` por mensaje) | OK: misma instancia, sin cambios |
+| Reinicio tras responder No | **FALLO**: Velopack aplicó al arrancar la versión descargada y rechazada (0.0.93) |
+| Iniciar con Windows (menú) | OK: `HKCU\...\Run` apunta al lanzador estable; settings sincronizado |
+| Desinstalación silenciosa con la app abierta | Parcial: gancho OK (borra `Run`), borra accesos y entrada de Aplicaciones, conserva preferencias. **La app sigue abierta** y quedan 98 archivos en uso en `%LOCALAPPDATA%\DynamiCloud` |
+
+Hallazgos y corrección (verificada con 0.0.94 → 0.0.95 el mismo día):
+
+| # | Hallazgo | Corrección | Verificación |
+|---|---|---|---|
+| 1 | Velopack aplicaba al arrancar una actualización descargada y rechazada | `VelopackApp.SetAutoApplyOnStartup(false)` | Rechazar, salir y reabrir: sigue en 0.0.94 |
+| 2 | Desinstalar no cerraba la isla abierta; quedaban archivos en uso | `ExitSignal` (evento con nombre `Local\DynamiCloud.Exit`); el gancho de desinstalación lo activa y espera hasta 5 s | La app se cierra ("Cierre solicitado por el desinstalador") y la carpeta desaparece |
+| 3 | Confirmación sin foco, invisible para UI Automation; un clic en "No" terminó instalando (sin explicar) | `MessageBoxW` nativo con `MB_SETFOREGROUND`, `MB_TOPMOST` y "No" por defecto (`MB_DEFBUTTON2`) | En primer plano, visible por UI Automation; Intro = No; "Sí" actualiza |
+| 4 | Acceso de escritorio siempre | `vpk pack --shortcuts StartMenuRoot` | Solo acceso en el menú Inicio |
+| 5 | 154 MB de working set en reposo | Medición corregida: la meta se compara con memoria privada | 75 MB privados (151 MB working set con bibliotecas compartidas); CPU en reposo ≈ 0 % |
+
+Pendiente de esta lista: paquete alterado (paso 7 de abajo) y desinstalación desde Configuración de Windows.
+
+### Procedimiento manual
 
 En una VM o cuenta de pruebas, no en el equipo de desarrollo principal:
 

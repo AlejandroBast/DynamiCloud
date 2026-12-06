@@ -15,8 +15,12 @@ public static class Program
     {
         VelopackApp.Build()
             .SetArgs(args)
-            // Al desinstalar no debe quedar la entrada de inicio con Windows (SPECIFICATION.md §9).
-            .OnBeforeUninstallFastCallback(_ => RemoveAutoStart())
+            // Una actualización descargada solo se instala con "Instalar y reiniciar" confirmado:
+            // por defecto Velopack la aplicaría en el siguiente arranque (SPECIFICATION.md §10).
+            .SetAutoApplyOnStartup(false)
+            // Al desinstalar: quitar el inicio con Windows y cerrar la isla abierta para que
+            // Velopack pueda borrar la carpeta (SPECIFICATION.md §9).
+            .OnBeforeUninstallFastCallback(_ => OnUninstall())
             .Run();
 
         using var instance = SingleInstance.Acquire();
@@ -28,15 +32,22 @@ public static class Program
         return app.Run();
     }
 
-    private static void RemoveAutoStart()
+    private static void OnUninstall()
     {
+        // Los ganchos de Velopack tienen poco tiempo y no deben fallar la desinstalación.
         try
         {
             AutoStart.Remove();
         }
         catch
         {
-            // Los ganchos de Velopack tienen poco tiempo y no deben fallar la desinstalación.
+        }
+        try
+        {
+            ExitSignal.RequestAndWait(TimeSpan.FromSeconds(5));
+        }
+        catch
+        {
         }
     }
 }
