@@ -1,6 +1,7 @@
 using DynamiCloud.Core.Modules;
 using DynamiCloud.Modules.Battery;
 using DynamiCloud.Modules.Media;
+using DynamiCloud.Modules.Timer;
 using DynamiCloud.Modules.Volume;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +23,11 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IPowerSource, WindowsPowerSource>();
         services.AddSingleton<BatteryModule>();
         services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<BatteryModule>());
+
+        services.AddSingleton<TimerModule>();
+        services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<TimerModule>());
+        services.AddSingleton<ClockModule>();
+        services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<ClockModule>());
         return services;
     }
 }

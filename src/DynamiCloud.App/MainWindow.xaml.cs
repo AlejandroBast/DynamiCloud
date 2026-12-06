@@ -168,5 +168,7 @@ public partial class MainWindow : Window
         IslandScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, duration) { EasingFunction = easing });
     }
 
+    private void ContextMenu_Opened(object sender, RoutedEventArgs e) => _viewModel.RefreshMenuState();
+
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 }

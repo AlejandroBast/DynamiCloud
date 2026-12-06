@@ -88,11 +88,18 @@
             </Border.RenderTransform>
 
             <Border.ContextMenu>
-                <ContextMenu>
-                    <MenuItem Header="Demo: música" Command="{Binding DemoMediaCommand}" />
-                    <MenuItem Header="Demo: temporizador 5 min" Command="{Binding DemoTimerCommand}" />
+                <ContextMenu Opened="ContextMenu_Opened">
+                    <MenuItem Header="Temporizador 1 min" Command="{Binding StartTimerCommand}" CommandParameter="1" />
+                    <MenuItem Header="Temporizador 5 min" Command="{Binding StartTimerCommand}" CommandParameter="5" />
+                    <MenuItem Header="Temporizador 10 min" Command="{Binding StartTimerCommand}" CommandParameter="10" />
+                    <MenuItem Header="Temporizador 25 min" Command="{Binding StartTimerCommand}" CommandParameter="25" />
+                    <MenuItem Header="Cronómetro" Command="{Binding ToggleStopwatchCommand}"
+                              IsChecked="{Binding IsStopwatchActive, Mode=OneWay}" />
+                    <MenuItem Header="Mostrar reloj" Command="{Binding ToggleClockCommand}"
+                              IsChecked="{Binding IsClockEnabled, Mode=OneWay}" />
+                    <Separator />
                     <MenuItem Header="Demo: volumen" Command="{Binding DemoVolumeCommand}" />
-                    <MenuItem Header="Demo: batería baja" Command="{Binding DemoBatteryCommand}" />
+                    <MenuItem Header="Demo: batería crítica" Command="{Binding DemoBatteryCommand}" />
                     <Separator />
                     <MenuItem Header="No molestar" Command="{Binding ToggleDoNotDisturbCommand}"
                               IsChecked="{Binding DoNotDisturb, Mode=OneWay}" />
