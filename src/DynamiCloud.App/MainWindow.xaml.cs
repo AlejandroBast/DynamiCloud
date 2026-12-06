@@ -118,17 +118,33 @@ public partial class MainWindow : Window
             exStyle | NativeMethods.WS_EX_NOACTIVATE | NativeMethods.WS_EX_TOOLWINDOW);
     }
 
-    /// <summary>Ancla la ventana arriba (centro, izquierda o derecha) del área de trabajo del monitor principal.</summary>
+    /// <summary>
+    /// Ancla la ventana arriba (centro, izquierda o derecha) del área de trabajo del monitor
+    /// elegido (RF-12). Si no está conectado, se usa el principal.
+    /// </summary>
     private void PositionWindow()
     {
-        var area = SystemParameters.WorkArea;
-        Left = _applied.Appearance.Position switch
+        var hwnd = new WindowInteropHelper(this).Handle;
+        var display = DisplayLayout.Choose(Displays.GetAll(), _applied.Appearance.Display);
+        if (hwnd == 0 || display is null)
         {
-            "TopLeft" => area.Left + SideMargin,
-            "TopRight" => area.Right - Width - SideMargin,
-            _ => area.Left + (area.Width - Width) / 2,
-        };
-        Top = area.Top;
+            var area = SystemParameters.WorkArea;
+            Left = area.Left + (area.Width - Width) / 2;
+            Top = area.Top;
+            return;
+        }
+        var (x, y) = DisplayLayout.WindowOrigin(display, Width, _applied.Appearance.Position, SideMargin);
+        Displays.MoveWindow(hwnd, x, y);
+    }
+
+    /// <summary>
+    /// Al pasar a un monitor con otra escala, WPF reescala la ventana; se recoloca con el
+    /// nuevo tamaño para que la isla siga centrada.
+    /// </summary>
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        Dispatcher.BeginInvoke(PositionWindow);
     }
 
     /// <summary>Abre el menú de la isla junto al cursor (desde la bandeja del sistema).</summary>
