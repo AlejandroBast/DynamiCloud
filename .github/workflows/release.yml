@@ -1,0 +1,83 @@
+# Publicación al subir una etiqueta vX.Y.Z (o vX.Y.Z-sufijo para versiones previas).
+# Crea un BORRADOR de GitHub Release con el instalador y los paquetes de Velopack:
+# nada llega a los usuarios hasta que el mantenedor lo revisa y lo publica a mano.
+# Sin firma de código todavía (docs/INSTALLER.md).
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  release:
+    name: Empaquetar y crear borrador
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Versión desde la etiqueta
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?)$') { throw "Etiqueta no válida: $tag" }
+          $version = $Matches[1]
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "prerelease=$($version.Contains('-').ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Probar antes de empaquetar
+        run: dotnet test DynamiCloud.sln -c Release
+
+      - name: Restaurar vpk
+        run: dotnet tool restore
+
+      # Descargar la versión anterior permite a vpk generar paquetes delta (actualizaciones pequeñas).
+      # En la primera publicación no hay versión anterior: el paso puede fallar sin problema.
+      - name: Descargar versión anterior
+        continue-on-error: true
+        run: >
+          dotnet vpk download github
+          --repoUrl ${{ github.server_url }}/${{ github.repository }}
+          --token ${{ secrets.GITHUB_TOKEN }}
+          --outputDir artifacts/releases
+
+      - name: Empaquetar
+        shell: pwsh
+        run: ./installer/pack.ps1 -Version ${{ steps.version.outputs.version }} -OutputDir artifacts/releases
+
+      - name: Crear borrador de release
+        shell: pwsh
+        run: |
+          $vpkArgs = @(
+            'vpk', 'upload', 'github',
+            '--repoUrl', '${{ github.server_url }}/${{ github.repository }}',
+            '--token', '${{ secrets.GITHUB_TOKEN }}',
+            '--outputDir', 'artifacts/releases',
+            '--tag', '${{ github.ref_name }}',
+            '--releaseName', 'DynamiCloud ${{ steps.version.outputs.version }}'
+          )
+          if ('${{ steps.version.outputs.prerelease }}' -eq 'true') { $vpkArgs += '--pre' }
+          dotnet @vpkArgs
+          if ($LASTEXITCODE) { throw "vpk upload falló" }
+
+      - name: Guardar paquetes como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: DynamiCloud-${{ steps.version.outputs.version }}
+          path: artifacts/releases

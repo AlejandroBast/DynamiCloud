@@ -1,0 +1,52 @@
+# Compilación y pruebas en cada push y pull request de las ramas del flujo.
+name: CI
+
+on:
+  push:
+    branches: [main, develop, "feature/**", "release/**", "hotfix/**"]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  build-test:
+    name: Compilar y probar (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Restaurar
+        run: dotnet restore DynamiCloud.sln
+
+      # Las advertencias cuentan como errores: el proyecto se mantiene en 0 advertencias.
+      - name: Compilar
+        run: dotnet build DynamiCloud.sln -c Release --no-restore -warnaserror
+
+      - name: Probar
+        run: >
+          dotnet test DynamiCloud.sln -c Release --no-build
+          --logger "trx;LogFilePrefix=results"
+          --results-directory artifacts/test-results
+
+      - name: Subir resultados de pruebas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: artifacts/test-results
+          if-no-files-found: ignore
