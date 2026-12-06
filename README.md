@@ -5,7 +5,7 @@
   <p>Una experiencia dinámica, minimalista y de código abierto para Windows.</p>
   <p>
     <img src="https://img.shields.io/badge/Status-In%20Development-000000?style=flat-square" alt="En desarrollo" />
-    <img src="https://img.shields.io/badge/Target-v0.1.0-000000?style=flat-square" alt="Versión objetivo v0.1.0" />
+    <img src="https://img.shields.io/badge/Version-v0.1.0-000000?style=flat-square" alt="Versión v0.1.0" />
     <img src="https://img.shields.io/badge/Platform-Windows-000000?style=flat-square" alt="Windows" />
     <img src="https://img.shields.io/badge/.NET-10-000000?style=flat-square" alt=".NET 10" />
     <img src="https://img.shields.io/badge/UI-WPF-000000?style=flat-square" alt="WPF" />
@@ -23,7 +23,7 @@ Una pequeña isla flotante, ubicada inicialmente en la parte superior de la pant
 
 El proyecto no busca replicar una interfaz móvil de forma literal, sino desarrollar una experiencia propia para el escritorio: rápida, modular, personalizable y privada.
 
-> **Estado del proyecto:** planificación y desarrollo inicial. Las funciones, requisitos y versiones descritos aquí son objetivos propuestos, no funcionalidades ya verificadas. La primera release pública será la v0.1.0.
+> **Estado del proyecto:** v0.1.0, primera versión instalable. Las funciones marcadas para versiones posteriores siguen siendo objetivos propuestos. Novedades y limitaciones en [docs/releases/0.1.0.md](docs/releases/0.1.0.md).
 
 ## Características
 
@@ -125,16 +125,14 @@ La UI mostrará título, artista o canal, portada, duración, progreso y control
 
 ### Usuarios finales
 
-La **v0.1.0 será la primera versión pública instalable** de DynamiCloud. No será necesario esperar a la v1.0.0. El instalador será la vía de distribución oficial, con los componentes necesarios para iniciar la aplicación correctamente.
+La **v0.1.0 es la primera versión instalable** de DynamiCloud. El instalador incluye todo lo necesario (no hace falta instalar .NET) y no pide permisos de administrador.
 
-Cuando se publique la release:
+1. Descargar `DynamiCloud-win-Setup.exe` desde [GitHub Releases](https://github.com/AlejandroBast/DynamiCloud/releases).
+2. Ejecutarlo. El instalador aún **no está firmado**: si SmartScreen avisa, comprobar que el archivo procede de la página oficial de Releases.
+3. Abrir DynamiCloud desde el menú Inicio. La isla aparece arriba al centro; clic derecho en ella o en el icono de la bandeja para ver el menú.
+4. Las actualizaciones se buscan solas como mucho una vez al día y solo se instalan tras confirmarlo.
 
-1. Descargar el instalador oficial desde GitHub Releases del repositorio.
-2. Ejecutar el instalador y seguir las instrucciones, verificando su origen y firma cuando esté disponible.
-3. Abrir DynamiCloud desde el menú Inicio.
-4. Configurar los módulos y el comportamiento desde la bandeja del sistema.
-
-**Todavía no se ofrece un instalador descargable.** No se incluyen enlaces a releases inexistentes.
+Para desinstalar: Configuración de Windows > Aplicaciones > DynamiCloud. Las preferencias se conservan en `%LOCALAPPDATA%\DynamiCloudData`.
 
 ### Requisitos previstos
 
@@ -147,7 +145,7 @@ La instalación por usuario, desinstalador registrado, instancia única, inicio 
 
 ### Desarrollo local
 
-Una vez que exista la solución y sus proyectos, se propone utilizar Windows, .NET 10 SDK, Git y un IDE compatible con WPF. Los comandos previstos desde la raíz serán:
+Requisitos: Windows, .NET 10 SDK, Git y un IDE compatible con WPF. Desde la raíz:
 
 ```powershell
 dotnet restore
@@ -156,7 +154,7 @@ dotnet test -c Release
 dotnet run --project src/DynamiCloud.App
 ```
 
-Estos comandos son orientativos hasta que se cree la estructura real. La compilación de desarrollo no sustituye las pruebas del instalador oficial.
+Para generar el instalador: `./installer/pack.ps1 -Version 0.1.0` (detalles en [docs/INSTALLER.md](docs/INSTALLER.md)). La compilación de desarrollo no sustituye las pruebas del instalador oficial.
 
 ## Actualizaciones integradas
 

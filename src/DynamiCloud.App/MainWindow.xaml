@@ -1,0 +1,215 @@
+﻿<Window x:Class="DynamiCloud.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:conv="clr-namespace:DynamiCloud.App.Converters"
+        xmlns:vm="clr-namespace:DynamiCloud.App.ViewModels"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance vm:IslandViewModel}"
+        Title="DynamiCloud"
+        Width="380" Height="190"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        ResizeMode="NoResize"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ShowActivated="False"
+        Focusable="False"
+        UseLayoutRounding="True">
+
+    <Window.Resources>
+        <conv:CornerRadiusConverter x:Key="CornerRadius" />
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+
+        <!-- Barra de progreso fina: pista gris oscuro y relleno blanco escalado. -->
+        <DataTemplate x:Key="ProgressBarTemplate" DataType="vm:ActivityViewModel">
+            <Grid Height="4" VerticalAlignment="Center">
+                <Border Background="{StaticResource DarkGrayBrush}" CornerRadius="2" />
+                <Border Background="{StaticResource PureWhiteBrush}" CornerRadius="2" RenderTransformOrigin="0,0.5">
+                    <Border.RenderTransform>
+                        <ScaleTransform ScaleX="{Binding Progress}" />
+                    </Border.RenderTransform>
+                </Border>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Actividad persistente compacta: icono · título · texto final. -->
+        <DataTemplate x:Key="ActiveTemplate" DataType="vm:ActivityViewModel">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource IslandIcon}" Foreground="{Binding AccentBrush}" Text="{Binding Glyph}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource IslandText}" Margin="10,0" Text="{Binding Title}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource IslandSecondaryText}" Text="{Binding Trailing}" />
+            </Grid>
+        </DataTemplate>
+
+        <!-- Evento breve: icono · barra de progreso (o título si no hay valor) · texto final. -->
+        <DataTemplate x:Key="TransientTemplate" DataType="vm:ActivityViewModel">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Style="{StaticResource IslandIcon}" Foreground="{Binding AccentBrush}" Text="{Binding Glyph}" />
+                <TextBlock Grid.Column="1" Style="{StaticResource IslandText}" Margin="10,0" Text="{Binding Title}"
+                           Visibility="{Binding ShowTitleInline, Converter={StaticResource BoolToVisibility}}" />
+                <ContentPresenter Grid.Column="1" Margin="12,0" Content="{Binding}"
+                                  ContentTemplate="{StaticResource ProgressBarTemplate}"
+                                  Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Grid.Column="2" Style="{StaticResource IslandSecondaryText}" Text="{Binding Trailing}" />
+            </Grid>
+        </DataTemplate>
+    </Window.Resources>
+
+    <!-- La ventana es transparente; solo la silueta negra de la isla recibe clics. -->
+    <Grid>
+        <Border x:Name="Island"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top"
+                Margin="0,8,0,0"
+                Width="130" Height="30"
+                Background="{StaticResource AbsoluteBlackBrush}"
+                CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource CornerRadius}}"
+                RenderTransformOrigin="0.5,0"
+                Cursor="Hand"
+                AutomationProperties.Name="DynamiCloud"
+                MouseLeftButtonUp="Island_MouseLeftButtonUp"
+                MouseEnter="Island_MouseEnter"
+                MouseLeave="Island_MouseLeave">
+            <Border.RenderTransform>
+                <ScaleTransform x:Name="IslandScale" ScaleX="1" ScaleY="1" />
+            </Border.RenderTransform>
+
+            <Border.ContextMenu>
+                <ContextMenu Opened="ContextMenu_Opened">
+                    <MenuItem Header="Temporizador 1 min" Command="{Binding StartTimerCommand}" CommandParameter="1" />
+                    <MenuItem Header="Temporizador 5 min" Command="{Binding StartTimerCommand}" CommandParameter="5" />
+                    <MenuItem Header="Temporizador 10 min" Command="{Binding StartTimerCommand}" CommandParameter="10" />
+                    <MenuItem Header="Temporizador 25 min" Command="{Binding StartTimerCommand}" CommandParameter="25" />
+                    <MenuItem Header="Cronómetro" Command="{Binding ToggleStopwatchCommand}"
+                              IsChecked="{Binding IsStopwatchActive, Mode=OneWay}" />
+                    <MenuItem Header="Mostrar reloj" Command="{Binding ToggleClockCommand}"
+                              IsChecked="{Binding IsClockEnabled, Mode=OneWay}" />
+                    <Separator />
+                    <MenuItem Header="Demo: volumen" Command="{Binding DemoVolumeCommand}" />
+                    <MenuItem Header="Demo: batería crítica" Command="{Binding DemoBatteryCommand}" />
+                    <Separator />
+                    <MenuItem Header="No molestar" Command="{Binding ToggleDoNotDisturbCommand}"
+                              IsChecked="{Binding DoNotDisturb, Mode=OneWay}" />
+                    <MenuItem Header="Ocultar 3 s" Command="{Binding HideBrieflyCommand}" />
+                    <MenuItem Header="Iniciar con Windows" Command="{Binding ToggleStartWithWindowsCommand}"
+                              IsChecked="{Binding StartWithWindows, Mode=OneWay}" />
+                    <Separator />
+                    <MenuItem Header="Buscar actualizaciones" Command="{Binding CheckUpdatesCommand}" />
+                    <MenuItem Header="Buscar automáticamente" Command="{Binding ToggleAutoCheckUpdatesCommand}"
+                              IsChecked="{Binding AutoCheckUpdates, Mode=OneWay}" />
+                    <MenuItem Header="Descargar actualización" Command="{Binding DownloadUpdateCommand}" />
+                    <MenuItem Header="Instalar y reiniciar" Command="{Binding InstallUpdateCommand}" />
+                    <MenuItem Header="{Binding VersionLabel}" IsEnabled="False" />
+                    <Separator />
+                    <MenuItem Header="Salir" Click="Exit_Click" />
+                </ContextMenu>
+            </Border.ContextMenu>
+
+            <!-- Contenido por estado. El fondo negro nunca cambia; solo la opacidad del contenido. -->
+            <Grid x:Name="ContentHost" ClipToBounds="True">
+
+                <!-- Active: actividad persistente principal -->
+                <ContentPresenter x:Name="ActivePanel" Style="{StaticResource StatePanel}" Margin="14,0"
+                                  Content="{Binding Primary}" ContentTemplate="{StaticResource ActiveTemplate}" />
+
+                <!-- Expanded: detalle de la actividad principal -->
+                <Grid x:Name="ExpandedPanel" Style="{StaticResource StatePanel}" Margin="20,18,20,18"
+                      DataContext="{Binding Primary}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Orientation="Horizontal">
+                        <Border Width="48" Height="48" CornerRadius="12" Background="{StaticResource CarbonBlackBrush}">
+                            <TextBlock Style="{StaticResource IslandIcon}" HorizontalAlignment="Center" FontSize="20"
+                                       Foreground="{Binding AccentBrush}" Text="{Binding Glyph}" />
+                        </Border>
+                        <StackPanel Margin="14,0,0,0" VerticalAlignment="Center" MaxWidth="230">
+                            <TextBlock Style="{StaticResource IslandText}" FontSize="15" FontWeight="SemiBold" Text="{Binding Title}" />
+                            <TextBlock Style="{StaticResource IslandSecondaryText}" Text="{Binding Subtitle}"
+                                       Visibility="{Binding HasSubtitle, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <Grid Grid.Row="2" Margin="0,0,0,4">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ProgressBarTemplate}"
+                                          Visibility="{Binding HasProgress, Converter={StaticResource BoolToVisibility}}" />
+                        <TextBlock Grid.Column="1" Margin="10,0,0,0" Style="{StaticResource IslandSecondaryText}"
+                                   FontSize="11" Text="{Binding Trailing}" />
+                    </Grid>
+
+                    <!-- Solo se muestran las acciones que la actividad declara soportar. -->
+                    <ItemsControl Grid.Row="3" HorizontalAlignment="Center" ItemsSource="{Binding Actions}"
+                                  Visibility="{Binding HasActions, Converter={StaticResource BoolToVisibility}}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal" />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="vm:ActionViewModel">
+                                <Button Style="{StaticResource IslandActionButton}" Command="{Binding Command}"
+                                        ToolTip="{Binding Label}" AutomationProperties.Name="{Binding Label}">
+                                    <TextBlock Style="{StaticResource IslandIcon}" FontSize="{Binding Size}" Text="{Binding Glyph}" />
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+
+                <!-- Temporary: evento breve -->
+                <ContentPresenter x:Name="TemporaryPanel" Style="{StaticResource StatePanel}" Margin="16,0"
+                                  Content="{Binding Transient}" ContentTemplate="{StaticResource TransientTemplate}" />
+
+                <!-- Split: dos actividades simultáneas -->
+                <Grid x:Name="SplitPanel" Style="{StaticResource StatePanel}" Margin="14,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Orientation="Horizontal" DataContext="{Binding Primary}">
+                        <TextBlock Style="{StaticResource IslandIcon}" Foreground="{Binding AccentBrush}" Text="{Binding Glyph}" />
+                        <TextBlock Style="{StaticResource IslandText}" Margin="8,0,0,0" Foreground="{Binding AccentBrush}" Text="{Binding Trailing}" />
+                    </StackPanel>
+                    <Border Grid.Column="1" Width="1" Height="16" Margin="10,0" Background="{StaticResource DarkGrayBrush}" />
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" DataContext="{Binding Secondary}">
+                        <TextBlock Style="{StaticResource IslandIcon}" Foreground="{Binding AccentBrush}" Text="{Binding Glyph}" />
+                        <TextBlock Style="{StaticResource IslandText}" Margin="8,0,0,0" MaxWidth="80" Text="{Binding Title}" />
+                    </StackPanel>
+                </Grid>
+
+                <!-- Alert: evento prioritario -->
+                <Grid x:Name="AlertPanel" Style="{StaticResource StatePanel}" Margin="18,0" DataContext="{Binding Transient}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Style="{StaticResource IslandIcon}" FontSize="18" Foreground="{Binding AccentBrush}" Text="{Binding Glyph}" />
+                    <TextBlock Grid.Column="1" Style="{StaticResource IslandText}" Margin="12,0" FontWeight="SemiBold" Text="{Binding Title}" />
+                    <TextBlock Grid.Column="2" Style="{StaticResource IslandText}" Foreground="{Binding AccentBrush}" Text="{Binding Trailing}" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <!-- Solo para NotifyIcon (bandeja del sistema). -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- WFO0003: el PPP lo declara app.manifest (PerMonitorV2) para WPF; WinForms no crea ventanas. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+    <AssemblyName>DynamiCloud</AssemblyName>
+    <RootNamespace>DynamiCloud.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\branding\dynamicloud.ico</ApplicationIcon>
+    <Version>0.1.0</Version>
+    <Product>DynamiCloud</Product>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Main propio (Program.cs): Velopack e instancia única antes de crear la App WPF. -->
+    <StartupObject>DynamiCloud.App.Program</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+    <Resource Include="..\..\assets\branding\dynamicloud.ico" Link="dynamicloud.ico" />
+  </ItemGroup>
+
+  <!-- WinForms solo aporta NotifyIcon: sin sus usings globales no hay ambigüedades con WPF. -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DynamiCloud.Core\DynamiCloud.Core.csproj" />
+    <ProjectReference Include="..\DynamiCloud.Application\DynamiCloud.Application.csproj" />
+    <ProjectReference Include="..\DynamiCloud.Infrastructure\DynamiCloud.Infrastructure.csproj" />
+    <ProjectReference Include="..\DynamiCloud.Modules\DynamiCloud.Modules.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+  </ItemGroup>
+
+</Project>
