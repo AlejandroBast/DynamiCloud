@@ -8,6 +8,7 @@ using DynamiCloud.Application.Updates;
 using DynamiCloud.Core.Activities;
 using DynamiCloud.Core.Events;
 using DynamiCloud.Core.Island;
+using DynamiCloud.Modules.Timer;
 
 namespace DynamiCloud.App.ViewModels;
 
@@ -39,11 +40,20 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _doNotDisturb;
 
-    public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, UpdateCoordinator updates, IDialogService dialogs)
+    [ObservableProperty]
+    private bool _isClockEnabled;
+
+    [ObservableProperty]
+    private bool _isStopwatchActive;
+
+    public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, TimerModule timer, ClockModule clock,
+        UpdateCoordinator updates, IDialogService dialogs)
     {
         _bus = bus;
         _stateManager = state;
         _demo = demo;
+        _timer = timer;
+        _clock = clock;
         _updates = updates;
         _dialogs = dialogs;
         _dispatcher = Dispatcher.CurrentDispatcher;
@@ -53,6 +63,8 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     }
 
     private readonly IEventBus _bus;
+    private readonly TimerModule _timer;
+    private readonly ClockModule _clock;
     private readonly UpdateCoordinator _updates;
     private readonly IDialogService _dialogs;
 
@@ -118,10 +130,31 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
-    private void DemoMedia() => _demo.ToggleMedia();
+    private void StartTimer(string minutes) => _timer.StartTimer(TimeSpan.FromMinutes(int.Parse(minutes)));
 
     [RelayCommand]
-    private void DemoTimer() => _demo.ToggleTimer();
+    private void ToggleStopwatch()
+    {
+        if (_timer.IsStopwatchActive)
+            _timer.ResetStopwatch();
+        else
+            _timer.StartStopwatch();
+        IsStopwatchActive = _timer.IsStopwatchActive;
+    }
+
+    /// <summary>Sincroniza las marcas del menú con el estado real (p. ej. cronómetro detenido desde la isla).</summary>
+    public void RefreshMenuState()
+    {
+        IsStopwatchActive = _timer.IsStopwatchActive;
+        IsClockEnabled = _clock.IsEnabled;
+    }
+
+    [RelayCommand]
+    private void ToggleClock()
+    {
+        _clock.SetEnabled(!_clock.IsEnabled);
+        IsClockEnabled = _clock.IsEnabled;
+    }
 
     [RelayCommand]
     private void DemoVolume() => _demo.ShowVolume();

@@ -38,7 +38,7 @@ public partial class App : System.Windows.Application
         services.AddDynamiCloudCore();
         services.AddDynamiCloudInfrastructure(paths);
 
-        // Módulos de sistema (multimedia) y módulo de demostración para estados aún sin módulo real.
+        // Módulos de sistema y módulo de demostración (eventos difíciles de provocar a mano).
         services.AddDynamiCloudModules();
         services.AddSingleton<DemoModule>();
         services.AddSingleton<IDynamiCloudModule>(sp => sp.GetRequiredService<DemoModule>());
@@ -71,12 +71,6 @@ public partial class App : System.Windows.Application
 
         await _services.GetRequiredService<ModuleManager>().StartAllAsync(CancellationToken.None);
 
-        // Desarrollo: "--demo" arranca con música simulada; "--demo-split" añade el temporizador.
-        var demo = _services.GetRequiredService<DemoModule>();
-        if (e.Args.Contains("--demo") || e.Args.Contains("--demo-split"))
-            demo.ToggleMedia();
-        if (e.Args.Contains("--demo-split"))
-            demo.ToggleTimer();
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
