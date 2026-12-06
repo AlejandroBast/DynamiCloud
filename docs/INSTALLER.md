@@ -73,7 +73,40 @@ por pruebas del `UpdateCoordinator` con un servicio simulado). No se promete rol
 automático tras aplicar una versión defectuosa: la recuperación documentada es
 reinstalar con el último `Setup.exe` oficial.
 
-## Prueba manual de extremo a extremo (pendiente)
+## Prueba de extremo a extremo — 2026-12-06 (equipo de desarrollo, Windows 11)
+
+Versiones de prueba 0.0.90 → 0.0.91 → 0.0.92 → 0.0.93 empaquetadas en un mismo origen local
+(`DYNAMICLOUD_UPDATE_SOURCE`), datos en una carpeta temporal (`DYNAMICLOUD_DATA`). El menú
+se pulsó con UI Automation. Nota: lanzado desde un proceso empaquetado (MSIX), Windows
+virtualizó `%LOCALAPPDATA%` y el registro; el resultado en una sesión normal puede diferir.
+
+| Paso | Resultado |
+|---|---|
+| Instalación silenciosa (`Setup.exe --silent`), sin administrador | OK en 3 s: `current\`, `Update.exe`, entrada en Aplicaciones (0.0.90), accesos Inicio y **escritorio** |
+| Primer arranque | OK. No abre la app tras `--silent` (se lanzó a mano). No toca `%LOCALAPPDATA%\DynamiCloudData` |
+| Instancia única | OK: el segundo lanzamiento termina con código 0 |
+| Comprobación automática | OK: programada a +2 min en la versión instalada |
+| Buscar → Descargar | OK: detecta 0.0.91, descarga el **delta de 179 KB**, reconstruye y verifica; isla "Actualización lista" |
+| Instalar y reiniciar → Sí | OK: reabre en 0.0.91 en ~4 s; Aplicaciones muestra 0.0.91 |
+| Instalar y reiniciar → No (`IDNO` por mensaje) | OK: misma instancia, sin cambios |
+| Reinicio tras responder No | **FALLO**: Velopack aplicó al arrancar la versión descargada y rechazada (0.0.93) |
+| Iniciar con Windows (menú) | OK: `HKCU\...\Run` apunta al lanzador estable; settings sincronizado |
+| Desinstalación silenciosa con la app abierta | Parcial: gancho OK (borra `Run`), borra accesos y entrada de Aplicaciones, conserva preferencias. **La app sigue abierta** y quedan 98 archivos en uso en `%LOCALAPPDATA%\DynamiCloud` |
+
+Hallazgos a corregir antes de publicar v0.1.0:
+
+1. **Consentimiento:** desactivar `SetAutoApplyOnStartup` para que una actualización descargada
+   solo se instale con "Instalar y reiniciar" confirmado.
+2. **Desinstalación:** el gancho debe pedir a la instancia abierta que se cierre para poder borrar la carpeta.
+3. **Diálogo de confirmación:** aparece sin foco (título gris), sin dueño y no visible en el árbol de
+   UI Automation. Un clic de ratón en "No" acabó instalando (posible clic de otra persona o coordenadas;
+   no reproducido con el mensaje `IDNO`). Revisar foco, dueño y botón por defecto.
+4. **Acceso de escritorio:** se crea siempre; la especificación lo pide opcional.
+5. **Memoria:** 154 MB de working set en reposo con una sesión multimedia (meta < 80 MB; medir bytes privados).
+
+Pendiente de esta lista: paquete alterado (paso 7 de abajo) y desinstalación desde Configuración de Windows.
+
+### Procedimiento manual
 
 En una VM o cuenta de pruebas, no en el equipo de desarrollo principal:
 
