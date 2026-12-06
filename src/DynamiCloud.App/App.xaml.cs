@@ -1,4 +1,5 @@
 ﻿using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using DynamiCloud.App.Demo;
 using DynamiCloud.App.ViewModels;
@@ -7,7 +8,9 @@ using DynamiCloud.Application.Activities;
 using DynamiCloud.Application.Island;
 using DynamiCloud.Application.Modules;
 using DynamiCloud.Application.Updates;
+using DynamiCloud.App.Interop;
 using DynamiCloud.App.Services;
+using DynamiCloud.Core.Island;
 using DynamiCloud.Core.Modules;
 using DynamiCloud.Core.Settings;
 using DynamiCloud.Infrastructure;
@@ -30,6 +33,8 @@ public partial class App : System.Windows.Application
     private ILogger<App>? _logger;
     private TrayIcon? _tray;
     private ExitSignal? _exitSignal;
+    private FullscreenWatcher? _fullscreen;
+    private EventHandler? _displayChanged;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -86,6 +91,8 @@ public partial class App : System.Windows.Application
         window.Closed += (_, _) => Shutdown();
         window.Show();
 
+        StartFullscreenDetection(window, stateManager);
+
         try
         {
             var viewModel = _services.GetRequiredService<IslandViewModel>();
@@ -103,6 +110,39 @@ public partial class App : System.Windows.Application
 
         // Comprobación automática con retraso: nunca compite con el arranque.
         _services.GetRequiredService<AutoUpdateScheduler>().Start();
+    }
+
+    /// <summary>
+    /// Oculta la isla mientras haya una aplicación a pantalla completa en su monitor
+    /// (RF-13, <c>behavior.hideOnFullscreen</c>). Las alertas siguen mostrándose.
+    /// </summary>
+    private void StartFullscreenDetection(MainWindow window, StateManager stateManager)
+    {
+        var store = _services!.GetRequiredService<ISettingsStore>();
+        try
+        {
+            var watcher = new FullscreenWatcher(new WindowInteropHelper(window).Handle);
+            _fullscreen = watcher;
+            _logger!.LogDebug("Detección de pantalla completa: ganchos {Active}", watcher.HooksActive);
+
+            void Apply() => stateManager.SetHidden(HideReason.Fullscreen,
+                store.Current.Behavior.HideOnFullscreen && watcher.IsFullscreen);
+
+            watcher.Changed += fullscreen =>
+            {
+                _logger!.LogDebug("Pantalla completa: {Fullscreen}", fullscreen);
+                Apply();
+            };
+            store.Changed += (_, _) => Dispatcher.BeginInvoke(Apply);
+            _displayChanged = (_, _) => Dispatcher.BeginInvoke(watcher.Refresh);
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += _displayChanged;
+            Apply();
+        }
+        catch (Exception ex)
+        {
+            // Sin detección la isla sigue funcionando; simplemente no se oculta sola.
+            _logger!.LogError(ex, "No se pudo iniciar la detección de pantalla completa");
+        }
     }
 
     /// <summary>Aplica las preferencias guardadas antes de mostrar la isla.</summary>
@@ -140,6 +180,9 @@ public partial class App : System.Windows.Application
     {
         _tray?.Dispose();
         _exitSignal?.Dispose();
+        if (_displayChanged is not null)
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= _displayChanged;
+        _fullscreen?.Dispose();
         if (_services is not null)
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));

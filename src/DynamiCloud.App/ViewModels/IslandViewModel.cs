@@ -55,6 +55,9 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _autoCheckUpdates;
 
+    [ObservableProperty]
+    private bool _hideOnFullscreen;
+
     public IslandViewModel(IEventBus bus, StateManager state, DemoModule demo, TimerModule timer, ClockModule clock,
         UpdateCoordinator updates, IDialogService dialogs, ISettingsStore settings, AutoStart autoStart,
         ILogger<IslandViewModel> logger)
@@ -75,6 +78,7 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _doNotDisturb = settings.Current.Behavior.DoNotDisturb;
         _startWithWindows = settings.Current.Behavior.StartWithWindows;
         _autoCheckUpdates = settings.Current.Updates.AutoCheck;
+        _hideOnFullscreen = settings.Current.Behavior.HideOnFullscreen;
         Apply(state.Current);
     }
 
@@ -141,6 +145,14 @@ public sealed partial class IslandViewModel : ObservableObject, IDisposable
         _stateManager.SetDoNotDisturb(DoNotDisturb);
         var value = DoNotDisturb;
         _settings.Update(s => s with { Behavior = s.Behavior with { DoNotDisturb = value } });
+    }
+
+    [RelayCommand]
+    private void ToggleHideOnFullscreen()
+    {
+        HideOnFullscreen = !HideOnFullscreen;
+        var value = HideOnFullscreen;
+        _settings.Update(s => s with { Behavior = s.Behavior with { HideOnFullscreen = value } });
     }
 
     [RelayCommand]

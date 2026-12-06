@@ -104,6 +104,8 @@
                     <MenuItem Header="No molestar" Command="{Binding ToggleDoNotDisturbCommand}"
                               IsChecked="{Binding DoNotDisturb, Mode=OneWay}" />
                     <MenuItem Header="Ocultar 3 s" Command="{Binding HideBrieflyCommand}" />
+                    <MenuItem Header="Ocultar en pantalla completa" Command="{Binding ToggleHideOnFullscreenCommand}"
+                              IsChecked="{Binding HideOnFullscreen, Mode=OneWay}" />
                     <MenuItem Header="Iniciar con Windows" Command="{Binding ToggleStartWithWindowsCommand}"
                               IsChecked="{Binding StartWithWindows, Mode=OneWay}" />
                     <Separator />
