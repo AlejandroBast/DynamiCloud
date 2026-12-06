@@ -29,6 +29,7 @@ public partial class App : System.Windows.Application
     private ServiceProvider? _services;
     private ILogger<App>? _logger;
     private TrayIcon? _tray;
+    private ExitSignal? _exitSignal;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -67,6 +68,13 @@ public partial class App : System.Windows.Application
             _logger.LogError(args.Exception, "Tarea con excepción no observada");
             args.SetObserved();
         };
+
+        // El desinstalador pide el cierre por esta vía.
+        _exitSignal = ExitSignal.Listen(() => Dispatcher.BeginInvoke(() =>
+        {
+            _logger.LogInformation("Cierre solicitado por el desinstalador");
+            Shutdown();
+        }));
 
         // Suscribir los gestores al bus antes de que los módulos publiquen.
         _services.GetRequiredService<ActivityManager>();
@@ -131,6 +139,7 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         _tray?.Dispose();
+        _exitSignal?.Dispose();
         if (_services is not null)
         {
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(3));

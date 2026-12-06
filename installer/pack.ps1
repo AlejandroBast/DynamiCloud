@@ -52,6 +52,7 @@ try {
         --packTitle DynamiCloud `
         --packAuthors AlejandroBast `
         --icon (Join-Path $root "assets\branding\dynamicloud.ico") `
+        --shortcuts StartMenuRoot `
         --runtime $Runtime `
         --outputDir $OutputDir
     if ($LASTEXITCODE) { throw "vpk pack falló" }

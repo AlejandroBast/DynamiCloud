@@ -93,16 +93,15 @@ virtualizó `%LOCALAPPDATA%` y el registro; el resultado en una sesión normal p
 | Iniciar con Windows (menú) | OK: `HKCU\...\Run` apunta al lanzador estable; settings sincronizado |
 | Desinstalación silenciosa con la app abierta | Parcial: gancho OK (borra `Run`), borra accesos y entrada de Aplicaciones, conserva preferencias. **La app sigue abierta** y quedan 98 archivos en uso en `%LOCALAPPDATA%\DynamiCloud` |
 
-Hallazgos a corregir antes de publicar v0.1.0:
+Hallazgos y corrección (verificada con 0.0.94 → 0.0.95 el mismo día):
 
-1. **Consentimiento:** desactivar `SetAutoApplyOnStartup` para que una actualización descargada
-   solo se instale con "Instalar y reiniciar" confirmado.
-2. **Desinstalación:** el gancho debe pedir a la instancia abierta que se cierre para poder borrar la carpeta.
-3. **Diálogo de confirmación:** aparece sin foco (título gris), sin dueño y no visible en el árbol de
-   UI Automation. Un clic de ratón en "No" acabó instalando (posible clic de otra persona o coordenadas;
-   no reproducido con el mensaje `IDNO`). Revisar foco, dueño y botón por defecto.
-4. **Acceso de escritorio:** se crea siempre; la especificación lo pide opcional.
-5. **Memoria:** 154 MB de working set en reposo con una sesión multimedia (meta < 80 MB; medir bytes privados).
+| # | Hallazgo | Corrección | Verificación |
+|---|---|---|---|
+| 1 | Velopack aplicaba al arrancar una actualización descargada y rechazada | `VelopackApp.SetAutoApplyOnStartup(false)` | Rechazar, salir y reabrir: sigue en 0.0.94 |
+| 2 | Desinstalar no cerraba la isla abierta; quedaban archivos en uso | `ExitSignal` (evento con nombre `Local\DynamiCloud.Exit`); el gancho de desinstalación lo activa y espera hasta 5 s | La app se cierra ("Cierre solicitado por el desinstalador") y la carpeta desaparece |
+| 3 | Confirmación sin foco, invisible para UI Automation; un clic en "No" terminó instalando (sin explicar) | `MessageBoxW` nativo con `MB_SETFOREGROUND`, `MB_TOPMOST` y "No" por defecto (`MB_DEFBUTTON2`) | En primer plano, visible por UI Automation; Intro = No; "Sí" actualiza |
+| 4 | Acceso de escritorio siempre | `vpk pack --shortcuts StartMenuRoot` | Solo acceso en el menú Inicio |
+| 5 | 154 MB de working set en reposo | Medición corregida: la meta se compara con memoria privada | 75 MB privados (151 MB working set con bibliotecas compartidas); CPU en reposo ≈ 0 % |
 
 Pendiente de esta lista: paquete alterado (paso 7 de abajo) y desinstalación desde Configuración de Windows.
 
