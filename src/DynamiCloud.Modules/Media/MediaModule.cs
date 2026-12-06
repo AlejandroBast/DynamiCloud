@@ -8,6 +8,8 @@ namespace DynamiCloud.Modules.Media;
 /// <summary>
 /// Motor multimedia universal (RF-01). Elige una sesión, la publica como actividad
 /// persistente y ejecuta las acciones del usuario solo sobre esa sesión.
+/// Selector básico: con varias sesiones, la acción "Cambiar de sesión" fija la siguiente;
+/// la elección se mantiene hasta que esa sesión se detiene o desaparece.
 /// Privacidad: los títulos no se registran.
 /// </summary>
 public sealed class MediaModule(
@@ -20,6 +22,7 @@ public sealed class MediaModule(
     public const string ActionPrevious = "media.previous";
     public const string ActionPlayPause = "media.playpause";
     public const string ActionNext = "media.next";
+    public const string ActionSwitchSession = "media.switch";
 
     private static readonly TimeSpan TickInterval = TimeSpan.FromSeconds(1);
 
@@ -27,6 +30,7 @@ public sealed class MediaModule(
     private IDisposable? _actionSubscription;
     private ITimer? _ticker;
     private string? _shownSessionId;
+    private string? _pinnedSessionId;
     private bool _posted;
 
     public string Id => "media";
@@ -63,16 +67,55 @@ public sealed class MediaModule(
         get { lock (_gate) return _shownSessionId; }
     }
 
-    /// <summary>
-    /// Selección automática: la sesión actual del sistema; si no existe,
-    /// la primera que se está reproduciendo; si no, la primera con título.
-    /// </summary>
-    public static MediaSessionInfo? SelectSession(MediaSnapshot snapshot)
+    /// <summary>Sesión elegida por el usuario, si la hay.</summary>
+    public string? PinnedSessionId
     {
-        var sessions = snapshot.Sessions.Where(s => s.State != MediaPlaybackState.Stopped).ToList();
-        return sessions.FirstOrDefault(s => s.Id == snapshot.CurrentSessionId)
+        get { lock (_gate) return _pinnedSessionId; }
+    }
+
+    /// <summary>Sesiones que pueden mostrarse (no detenidas), en el orden del sistema.</summary>
+    public static IReadOnlyList<MediaSessionInfo> EligibleSessions(MediaSnapshot snapshot) =>
+        snapshot.Sessions.Where(s => s.State != MediaPlaybackState.Stopped).ToList();
+
+    /// <summary>
+    /// Selección: la sesión fijada por el usuario si sigue disponible; si no, la actual
+    /// del sistema; si no, la primera que se está reproduciendo; si no, la primera con título.
+    /// </summary>
+    public static MediaSessionInfo? SelectSession(MediaSnapshot snapshot, string? pinnedSessionId = null)
+    {
+        var sessions = EligibleSessions(snapshot);
+        return (pinnedSessionId is null ? null : sessions.FirstOrDefault(s => s.Id == pinnedSessionId))
+            ?? sessions.FirstOrDefault(s => s.Id == snapshot.CurrentSessionId)
             ?? sessions.FirstOrDefault(s => s.State == MediaPlaybackState.Playing)
             ?? sessions.FirstOrDefault(s => s.Title is not null);
+    }
+
+    /// <summary>Sesión que sigue a <paramref name="currentId"/> en orden circular, o null si solo hay una.</summary>
+    public static MediaSessionInfo? NextSession(IReadOnlyList<MediaSessionInfo> sessions, string currentId)
+    {
+        if (sessions.Count < 2)
+            return null;
+        var index = 0;
+        for (var i = 0; i < sessions.Count; i++)
+            if (sessions[i].Id == currentId)
+                index = i;
+        return sessions[(index + 1) % sessions.Count];
+    }
+
+    /// <summary>Muestra la siguiente sesión disponible y la fija como elección del usuario.</summary>
+    public void SwitchSession()
+    {
+        lock (_gate)
+        {
+            if (_shownSessionId is null)
+                return;
+            var next = NextSession(EligibleSessions(source.GetSnapshot()), _shownSessionId);
+            if (next is null)
+                return;
+            _pinnedSessionId = next.Id;
+            logger.LogInformation("Sesión multimedia elegida por el usuario: {App}", FriendlyAppName(next.SourceApp));
+        }
+        Publish();
     }
 
     /// <summary>
@@ -90,7 +133,8 @@ public sealed class MediaModule(
         return position < TimeSpan.Zero ? TimeSpan.Zero : position > duration ? duration : position;
     }
 
-    public static ActivityContent BuildContent(MediaSessionInfo session, DateTimeOffset now)
+    /// <param name="nextSession">Siguiente sesión disponible; si existe se ofrece "Cambiar de sesión".</param>
+    public static ActivityContent BuildContent(MediaSessionInfo session, DateTimeOffset now, MediaSessionInfo? nextSession = null)
     {
         var playing = session.State == MediaPlaybackState.Playing;
         var position = EstimatePosition(session, now);
@@ -105,11 +149,18 @@ public sealed class MediaModule(
                 : new ActivityAction(ActionPlayPause, "", "Reproducir", IsPrimary: true));
         if (session.Capabilities.CanNext)
             actions.Add(new ActivityAction(ActionNext, "", "Siguiente"));
+        if (nextSession is not null)
+            actions.Add(new ActivityAction(ActionSwitchSession, "",
+                $"Cambiar a {FriendlyAppName(nextSession.SourceApp)}"));
 
         var app = FriendlyAppName(session.SourceApp);
+        var subtitle = session.Title is null ? null : session.Artist ?? app;
+        // Con varias sesiones se indica de qué aplicación es la que se ve.
+        if (nextSession is not null && subtitle is not null && subtitle != app)
+            subtitle = $"{subtitle} · {app}";
         return new ActivityContent(
             Title: session.Title ?? app,
-            Subtitle: session.Title is null ? null : session.Artist ?? app,
+            Subtitle: subtitle,
             Glyph: playing ? "" : "",
             Accent: playing ? ActivityAccent.Green : ActivityAccent.White,
             Progress: progress,
@@ -152,7 +203,14 @@ public sealed class MediaModule(
     {
         lock (_gate)
         {
-            var session = SelectSession(source.GetSnapshot());
+            var snapshot = source.GetSnapshot();
+            var eligible = EligibleSessions(snapshot);
+
+            // La elección del usuario caduca cuando su sesión se detiene o se cierra.
+            if (_pinnedSessionId is not null && eligible.All(s => s.Id != _pinnedSessionId))
+                _pinnedSessionId = null;
+
+            var session = SelectSession(snapshot, _pinnedSessionId);
             if (session is null)
             {
                 _shownSessionId = null;
@@ -171,7 +229,7 @@ public sealed class MediaModule(
 
             bus.Publish(new ActivityPosted(new Activity(
                 ActivityKey, Id, EventPriorities.Media, IsPersistent: true, Duration: null,
-                BuildContent(session, time.GetUtcNow()))));
+                BuildContent(session, time.GetUtcNow(), NextSession(eligible, session.Id)))));
             _posted = true;
 
             // El progreso solo avanza mientras se reproduce y hay duración fiable.
@@ -192,6 +250,11 @@ public sealed class MediaModule(
     {
         if (e.Key != ActivityKey)
             return;
+        if (e.ActionId == ActionSwitchSession)
+        {
+            SwitchSession();
+            return;
+        }
 
         var command = e.ActionId switch
         {
