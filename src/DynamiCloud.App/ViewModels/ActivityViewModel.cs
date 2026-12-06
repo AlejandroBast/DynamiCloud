@@ -1,0 +1,45 @@
+using System.Windows.Media;
+using DynamiCloud.Core.Activities;
+
+namespace DynamiCloud.App.ViewModels;
+
+/// <summary>Datos de una actividad listos para enlazar en la vista.</summary>
+public sealed class ActivityViewModel
+{
+    public ActivityViewModel(ActivityContent content)
+    {
+        Title = content.Title;
+        Subtitle = content.Subtitle;
+        Glyph = content.Glyph ?? string.Empty;
+        Trailing = content.Trailing;
+        Progress = Math.Clamp(content.Progress ?? 0, 0, 1);
+        HasProgress = content.Progress is not null;
+        AccentBrush = ResolveAccent(content.Accent);
+    }
+
+    public string Title { get; }
+    public string? Subtitle { get; }
+    public bool HasSubtitle => !string.IsNullOrEmpty(Subtitle);
+    public string Glyph { get; }
+    public string? Trailing { get; }
+    public double Progress { get; }
+    public bool HasProgress { get; }
+
+    /// <summary>En formato compacto, la barra de progreso ocupa el lugar del título.</summary>
+    public bool ShowTitleInline => !HasProgress;
+
+    public Brush AccentBrush { get; }
+
+    private static Brush ResolveAccent(ActivityAccent accent)
+    {
+        var key = accent switch
+        {
+            ActivityAccent.Green => "GreenBrush",
+            ActivityAccent.Blue => "BlueBrush",
+            ActivityAccent.Red => "RedBrush",
+            ActivityAccent.Orange => "OrangeBrush",
+            _ => "PureWhiteBrush",
+        };
+        return System.Windows.Application.Current?.TryFindResource(key) as Brush ?? Brushes.White;
+    }
+}

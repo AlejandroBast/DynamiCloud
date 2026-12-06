@@ -1,19 +1,20 @@
-﻿using System.Windows;
-using System.Windows.Controls;
+﻿using System.ComponentModel;
+using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Threading;
 using DynamiCloud.App.Interop;
+using DynamiCloud.App.ViewModels;
 using DynamiCloud.Core.Island;
 using Microsoft.Win32;
 
 namespace DynamiCloud.App;
 
 /// <summary>
-/// Ventana flotante de la isla (prototipo visual v0.0.1).
-/// Traduce los cambios de <see cref="IslandStateMachine"/> en animaciones de tamaño,
-/// radio y opacidad del contenido. La lógica de estados vive en Core.
+/// Ventana flotante de la isla. La lógica de estados vive en Core/Application;
+/// aquí solo se traducen los cambios de <see cref="IslandViewModel.State"/> en animaciones
+/// de tamaño, radio y opacidad del contenido (AnimationEngine básico).
 /// </summary>
 public partial class MainWindow : Window
 {
@@ -21,15 +22,15 @@ public partial class MainWindow : Window
     private static readonly TimeSpan ContentFadeIn = TimeSpan.FromMilliseconds(200);
     private const double HoverScale = 1.04;
 
-    private readonly IslandStateMachine _state = new();
-    private readonly DispatcherTimer _transientTimer = new();
-    private readonly DispatcherTimer _hiddenDemoTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly IslandViewModel _viewModel;
     private readonly Dictionary<IslandState, FrameworkElement> _panels;
-    private IslandState _baseBeforeHide = IslandState.Idle;
+    private IslandState _shown = IslandState.Idle;
 
-    public MainWindow()
+    public MainWindow(IslandViewModel viewModel)
     {
         InitializeComponent();
+        _viewModel = viewModel;
+        DataContext = viewModel;
 
         _panels = new()
         {
@@ -40,26 +41,19 @@ public partial class MainWindow : Window
             [IslandState.Alert] = AlertPanel,
         };
 
-        _state.StateChanged += OnStateChanged;
-
-        _transientTimer.Tick += (_, _) =>
-        {
-            _transientTimer.Stop();
-            _state.DismissTransient();
-        };
-
-        _hiddenDemoTimer.Tick += (_, _) =>
-        {
-            _hiddenDemoTimer.Stop();
-            _state.SetBase(_baseBeforeHide);
-        };
+        viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         SourceInitialized += (_, _) => ApplyNoActivateStyle();
-        Loaded += (_, _) => PositionAtTopCenter();
+        Loaded += (_, _) =>
+        {
+            PositionAtTopCenter();
+            ShowState(viewModel.State);
+        };
         SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         SystemParameters.StaticPropertyChanged += OnSystemParametersChanged;
         Closed += (_, _) =>
         {
+            viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             SystemParameters.StaticPropertyChanged -= OnSystemParametersChanged;
         };
@@ -70,9 +64,7 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- Ventana
 
-    /// <summary>
-    /// Evita que la isla robe el foco al mostrarse o al recibir clics y la oculta de Alt+Tab.
-    /// </summary>
+    /// <summary>Evita que la isla robe el foco y la oculta de Alt+Tab.</summary>
     private void ApplyNoActivateStyle()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
@@ -92,18 +84,27 @@ public partial class MainWindow : Window
     private void OnDisplaySettingsChanged(object? sender, EventArgs e) =>
         Dispatcher.BeginInvoke(PositionAtTopCenter);
 
-    private void OnSystemParametersChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnSystemParametersChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SystemParameters.WorkArea))
             Dispatcher.BeginInvoke(PositionAtTopCenter);
     }
 
-    // ---------------------------------------------------------------- Estados
+    // ---------------------------------------------------------------- Animación de estados
 
-    private void OnStateChanged(object? sender, IslandStateChangedEventArgs e)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        var duration = ReducedMotion ? TimeSpan.Zero : IslandMotion.DurationFor(e.Previous, e.Current);
-        var target = IslandLayout.SizeFor(e.Current);
+        if (e.PropertyName == nameof(IslandViewModel.State))
+            ShowState(_viewModel.State);
+    }
+
+    private void ShowState(IslandState state)
+    {
+        var previous = _shown;
+        _shown = state;
+
+        var duration = ReducedMotion ? TimeSpan.Zero : IslandMotion.DurationFor(previous, state);
+        var target = IslandLayout.SizeFor(state);
         var growing = target.Width * target.Height >= Island.ActualWidth * Island.ActualHeight;
 
         // Al crecer, rebote suave; al contraer, desaceleración sin rebote.
@@ -115,11 +116,14 @@ public partial class MainWindow : Window
         Animate(Island, WidthProperty, target.Width, duration, easing);
         Animate(Island, HeightProperty, target.Height, duration, easing);
 
-        var hidden = e.Current == IslandState.Hidden;
+        var hidden = state == IslandState.Hidden;
         Island.IsHitTestVisible = !hidden;
         Animate(Island, OpacityProperty, hidden ? 0 : 1, ReducedMotion ? TimeSpan.Zero : IslandMotion.Activity, null);
 
-        SwitchContent(e.Current);
+        if (state is IslandState.Idle or IslandState.Hidden)
+            Island.ContextMenu.IsOpen = false;
+
+        SwitchContent(state);
     }
 
     private void SwitchContent(IslandState state)
@@ -147,28 +151,10 @@ public partial class MainWindow : Window
         element.BeginAnimation(property, animation, HandoffBehavior.SnapshotAndReplace);
     }
 
-    private void ShowTransient(IslandState state)
-    {
-        if (!_state.ShowTransient(state))
-            return;
-        _transientTimer.Stop();
-        _transientTimer.Interval = IslandMotion.DisplayTimeFor(state);
-        _transientTimer.Start();
-    }
-
     // ---------------------------------------------------------------- Interacción
 
-    private void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
-    {
-        // Un clic sobre un evento transitorio lo descarta; en otro caso expande o contrae.
-        if (_state.Transient is not null)
-        {
-            _transientTimer.Stop();
-            _state.DismissTransient();
-            return;
-        }
-        _state.ToggleExpanded();
-    }
+    private void Island_MouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+        _viewModel.ActivateCommand.Execute(null);
 
     private void Island_MouseEnter(object sender, MouseEventArgs e) => AnimateHover(HoverScale);
 
@@ -178,43 +164,8 @@ public partial class MainWindow : Window
     {
         var duration = ReducedMotion ? TimeSpan.Zero : IslandMotion.Hover;
         var easing = new CubicEase { EasingMode = EasingMode.EaseOut };
-        IslandScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleXProperty, new DoubleAnimation(scale, duration) { EasingFunction = easing });
-        IslandScale.BeginAnimation(System.Windows.Media.ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, duration) { EasingFunction = easing });
-    }
-
-    private void DemoState_Click(object sender, RoutedEventArgs e)
-    {
-        switch ((sender as MenuItem)?.Tag as string)
-        {
-            case "Idle":
-                _state.Collapse();
-                _state.SetBase(IslandState.Idle);
-                break;
-            case "Active":
-                _state.Collapse();
-                _state.SetBase(IslandState.Active);
-                break;
-            case "Split":
-                _state.Collapse();
-                _state.SetBase(IslandState.Split);
-                break;
-            case "Toggle":
-                _state.ToggleExpanded();
-                break;
-            case "Temporary":
-                ShowTransient(IslandState.Temporary);
-                break;
-            case "Alert":
-                ShowTransient(IslandState.Alert);
-                break;
-            case "Hidden":
-                if (_state.Base != IslandState.Hidden)
-                    _baseBeforeHide = _state.Base;
-                _state.SetBase(IslandState.Hidden);
-                _hiddenDemoTimer.Stop();
-                _hiddenDemoTimer.Start();
-                break;
-        }
+        IslandScale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(scale, duration) { EasingFunction = easing });
+        IslandScale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(scale, duration) { EasingFunction = easing });
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();

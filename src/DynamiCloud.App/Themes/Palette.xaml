@@ -66,12 +66,20 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="12,6" MinWidth="170">
-                        <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="6" Padding="12,6" MinWidth="190">
+                        <DockPanel>
+                            <TextBlock x:Name="Check" DockPanel.Dock="Right" Margin="12,0,0,0" Visibility="Collapsed"
+                                       FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{StaticResource BlueBrush}" Text="&#xE73E;" />
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                        </DockPanel>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{StaticResource CarbonBlackBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Check" Property="Visibility" Value="Visible" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

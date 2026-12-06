@@ -16,6 +16,13 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DynamiCloud.Core\DynamiCloud.Core.csproj" />
+    <ProjectReference Include="..\DynamiCloud.Application\DynamiCloud.Application.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="11.0.0" />
   </ItemGroup>
 
 </Project>
